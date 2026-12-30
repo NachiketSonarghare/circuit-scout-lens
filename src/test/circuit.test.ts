@@ -50,6 +50,19 @@ describe("parseScanResult", () => {
     expect(parseScanResult('{"foo": 1}')).toBeNull();
   });
 
+  it("keeps only non-empty steps, at most 6", () => {
+    const raw = JSON.stringify({
+      board_summary: "B",
+      components: [
+        part({
+          breadboard_guide: ["Step one", "  ", "Step two", "", "3", "4", "5", "6", "7"],
+        }),
+      ],
+    });
+    const guide = parseScanResult(raw)?.components[0]?.breadboard_guide;
+    expect(guide).toEqual(["Step one", "Step two", "3", "4", "5", "6"]);
+  });
+
   it("accepts a valid reply with zero components", () => {
     expect(parseScanResult('{"board_summary":"A cat","components":[]}')).toEqual({
       board_summary: "A cat",
@@ -122,6 +135,12 @@ describe("sample board", () => {
       expect(c.x).toBeLessThanOrEqual(100);
       expect(c.y).toBeGreaterThanOrEqual(0);
       expect(c.y).toBeLessThanOrEqual(100);
+    }
+  });
+
+  it("includes breadboard guides for the sample parts", () => {
+    for (const c of SAMPLE_RESULT.components) {
+      expect(c.breadboard_guide?.length).toBeGreaterThan(0);
     }
   });
 });

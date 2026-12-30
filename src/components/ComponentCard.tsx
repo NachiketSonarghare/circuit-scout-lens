@@ -1,5 +1,6 @@
 import {
   BookOpenText,
+  Cable,
   Check,
   ExternalLink,
   ListPlus,
@@ -9,6 +10,7 @@ import {
 } from "lucide-react";
 import { datasheetUrl, shoppingLinks, type CircuitComponent, type Confidence } from "@/lib/circuit";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { CATEGORY_BADGE } from "./category";
 
@@ -84,85 +86,103 @@ export function ComponentCard({
         </Button>
       </div>
 
-      <dl className="mt-4 space-y-4 text-sm">
-        <div>
-          <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-            Rating / spec
-          </dt>
-          <dd className="mt-1 font-mono text-[0.8125rem] leading-relaxed">
-            {component.estimated_rating}
-          </dd>
-          {uncertain && (
-            <p className="mt-2 rounded-md bg-warning px-2.5 py-1.5 text-xs font-medium text-warning-foreground">
-              Confirm this value with a multimeter (DMM) before relying on it.
+      <Tabs defaultValue="details">
+        <TabsList className="mt-4 w-full">
+          <TabsTrigger value="details" className="flex-1">
+            Details
+          </TabsTrigger>
+          <TabsTrigger value="wiring" className="flex-1">
+            <Cable aria-hidden />
+            Breadboard guide
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="details" className="mt-4">
+          <dl className="space-y-4 text-sm">
+            <div>
+              <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                Rating / spec
+              </dt>
+              <dd className="mt-1 font-mono text-[0.8125rem] leading-relaxed">
+                {component.estimated_rating}
+              </dd>
+              {uncertain && (
+                <p className="mt-2 rounded-md bg-warning px-2.5 py-1.5 text-xs font-medium text-warning-foreground">
+                  Confirm this value with a multimeter (DMM) before relying on it.
+                </p>
+              )}
+            </div>
+            <div>
+              <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                What it does
+              </dt>
+              <dd className="mt-1 leading-relaxed">{component.role}</dd>
+            </div>
+          </dl>
+
+          <section className="mt-4 rounded-lg border border-warning-border bg-warning p-3.5 text-warning-foreground">
+            <h3 className="flex items-center gap-2 text-sm font-semibold">
+              <ShieldAlert className="size-4 shrink-0" aria-hidden />
+              Polarity &amp; Pinout Guard
+            </h3>
+            <p className="mt-1.5 text-sm leading-relaxed">{component.polarity_or_pinout_warning}</p>
+          </section>
+
+          <section className="mt-4">
+            <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              Lab-friendly substitutes
+            </h3>
+            {component.substitutes.length > 0 ? (
+              <ul className="mt-2 flex flex-wrap gap-1.5">
+                {component.substitutes.map((s) => (
+                  <li
+                    key={s}
+                    className="rounded-md border border-success-border bg-success px-2 py-0.5 text-xs font-medium text-success-foreground"
+                  >
+                    {s}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1 text-sm text-muted-foreground">No substitutes suggested.</p>
+            )}
+          </section>
+
+          <section className="mt-4">
+            <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              Buy online
+            </h3>
+            <div className="mt-2 grid gap-2 sm:grid-cols-3 lg:grid-cols-1">
+              {shoppingLinks(component.search_query).map((link) => (
+                <Button key={link.store} asChild variant="outline" size="sm">
+                  <a href={link.url} target="_blank" rel="noopener noreferrer">
+                    {link.store}
+                    <ExternalLink aria-hidden />
+                  </a>
+                </Button>
+              ))}
+            </div>
+            <p className="mt-2 truncate text-xs text-muted-foreground">
+              Searches for “{component.search_query}”
             </p>
-          )}
-        </div>
-        <div>
-          <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-            What it does
-          </dt>
-          <dd className="mt-1 leading-relaxed">{component.role}</dd>
-        </div>
-      </dl>
-
-      <section className="mt-4 rounded-lg border border-warning-border bg-warning p-3.5 text-warning-foreground">
-        <h3 className="flex items-center gap-2 text-sm font-semibold">
-          <ShieldAlert className="size-4 shrink-0" aria-hidden />
-          Polarity &amp; Pinout Guard
-        </h3>
-        <p className="mt-1.5 text-sm leading-relaxed">{component.polarity_or_pinout_warning}</p>
-      </section>
-
-      <section className="mt-4">
-        <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-          Lab-friendly substitutes
-        </h3>
-        {component.substitutes.length > 0 ? (
-          <ul className="mt-2 flex flex-wrap gap-1.5">
-            {component.substitutes.map((s) => (
-              <li
-                key={s}
-                className="rounded-md border border-success-border bg-success px-2 py-0.5 text-xs font-medium text-success-foreground"
+            <Button asChild variant="secondary" size="sm" className="mt-2 w-full">
+              <a
+                href={datasheetUrl(component.search_query || component.name)}
+                target="_blank"
+                rel="noopener noreferrer"
               >
-                {s}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-1 text-sm text-muted-foreground">No substitutes suggested.</p>
-        )}
-      </section>
-
-      <section className="mt-4">
-        <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-          Buy online
-        </h3>
-        <div className="mt-2 grid gap-2 sm:grid-cols-3 lg:grid-cols-1">
-          {shoppingLinks(component.search_query).map((link) => (
-            <Button key={link.store} asChild variant="outline" size="sm">
-              <a href={link.url} target="_blank" rel="noopener noreferrer">
-                {link.store}
+                <BookOpenText aria-hidden />
+                Datasheet PDF
                 <ExternalLink aria-hidden />
               </a>
             </Button>
-          ))}
-        </div>
-        <p className="mt-2 truncate text-xs text-muted-foreground">
-          Searches for “{component.search_query}”
-        </p>
-        <Button asChild variant="secondary" size="sm" className="mt-2 w-full">
-          <a
-            href={datasheetUrl(component.search_query || component.name)}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <BookOpenText aria-hidden />
-            Datasheet PDF
-            <ExternalLink aria-hidden />
-          </a>
-        </Button>
-      </section>
+          </section>
+        </TabsContent>
+
+        <TabsContent value="wiring" className="mt-4">
+          <BreadboardGuide component={component} />
+        </TabsContent>
+      </Tabs>
 
       <Button
         variant={inBom ? "outline" : "default"}
@@ -180,5 +200,55 @@ export function ComponentCard({
         </p>
       )}
     </article>
+  );
+}
+
+function BreadboardGuide({ component }: { component: CircuitComponent }) {
+  if (component.breadboard_guide && component.breadboard_guide.length > 0) {
+    return (
+      <div>
+        <p className="text-sm text-muted-foreground">
+          How to wire the {component.name.toLowerCase()} on a solderless breadboard:
+        </p>
+        <ol className="mt-3 space-y-2.5">
+          {component.breadboard_guide.map((step, i) => (
+            <li key={i} className="grid grid-cols-[auto_minmax(0,1fr)] gap-2.5 text-sm">
+              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary font-mono text-[0.625rem] font-bold text-primary-foreground">
+                {i + 1}
+              </span>
+              <span className="leading-relaxed">{step}</span>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-3 text-xs text-muted-foreground">
+          Power the board off while wiring. Double-check polarity before applying power.
+        </p>
+      </div>
+    );
+  }
+
+  const isManual = Boolean(component.manual);
+  return (
+    <div
+      className={cn(
+        "rounded-lg border px-3.5 py-3 text-sm leading-relaxed",
+        isManual
+          ? "border-border bg-accent text-accent-foreground"
+          : "border-warning-border bg-warning text-warning-foreground",
+      )}
+    >
+      <p className="font-semibold">No wiring guide for this part</p>
+      {isManual ? (
+        <p className="mt-1">
+          You tagged this part yourself, so CircuitLens has no wiring steps for it. Check its
+          datasheet for the pinout.
+        </p>
+      ) : (
+        <p className="mt-1">
+          The AI didn't produce wiring steps for this part — it may not be a breadboard component.
+          Follow the Polarity &amp; Pinout Guard on the Details tab and the part's datasheet.
+        </p>
+      )}
+    </div>
   );
 }
