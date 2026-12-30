@@ -137,7 +137,8 @@ function Index() {
       console.error(err);
       setProblem({
         title: "The scan didn't finish",
-        message: "Something went wrong while contacting the scanner. Check your connection and try again.",
+        message:
+          "Something went wrong while contacting the scanner. Check your connection and try again.",
         canRetry: true,
       });
     }
@@ -197,7 +198,10 @@ function Index() {
     if (!editor) return;
     if (editor.kind === "add") {
       const id = components.reduce((max, c) => Math.max(max, c.id), 0) + 1;
-      setComponents([...components, makeManualComponent({ id, ...draft, x: editor.x, y: editor.y })]);
+      setComponents([
+        ...components,
+        makeManualComponent({ id, ...draft, x: editor.x, y: editor.y }),
+      ]);
       setProblem(null);
     } else {
       setComponents(
@@ -240,7 +244,9 @@ function Index() {
         <div className="mx-auto grid max-w-6xl grid-cols-[auto_minmax(0,1fr)] items-center gap-3 px-4 py-3 sm:px-6">
           <img src="/favicon.svg" alt="" width={40} height={40} className="size-10 rounded-lg" />
           <div className="min-w-0">
-            <p className="font-display text-xl leading-tight font-bold tracking-tight">CircuitLens</p>
+            <p className="font-display text-xl leading-tight font-bold tracking-tight">
+              CircuitLens
+            </p>
             <p className="truncate text-sm text-muted-foreground">
               Know every part on the board before you power it up
             </p>
@@ -249,11 +255,18 @@ function Index() {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-        <h1 className="sr-only">CircuitLens — identify the parts on a circuit board from a photo</h1>
+        <h1 className="sr-only">
+          CircuitLens — identify the parts on a circuit board from a photo
+        </h1>
 
         {!board ? (
           <div className="mx-auto max-w-3xl">
-            <UploadPanel busy={reading} error={fileError} onFile={handleFile} onSample={loadSample} />
+            <UploadPanel
+              busy={reading}
+              error={fileError}
+              onFile={handleFile}
+              onSample={loadSample}
+            />
             <ol className="mt-6 grid gap-3 text-sm sm:grid-cols-3">
               {[
                 ["1", "Snap or upload", "A photo of a PCB, breadboard circuit or motherboard."],
@@ -298,7 +311,12 @@ function Index() {
                     {editMode ? "Done editing" : "Edit pins"}
                   </Button>
                   {board.base64 && (
-                    <Button variant="outline" size="sm" disabled={scanning} onClick={() => runScan(board)}>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={scanning}
+                      onClick={() => runScan(board)}
+                    >
                       <RefreshCw />
                       Rescan
                     </Button>
@@ -379,7 +397,10 @@ function Index() {
               )}
             </section>
 
-            <div ref={detailRef} className="scroll-mt-4 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2">
+            <div
+              ref={detailRef}
+              className="scroll-mt-4 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2"
+            >
               {selected ? (
                 <ComponentCard component={selected} onClose={() => setSelectedId(null)} />
               ) : (
@@ -410,7 +431,11 @@ function Index() {
                 </span>
               </div>
 
-              <div role="group" aria-label="Filter by category" className="mt-3 flex flex-wrap gap-1.5">
+              <div
+                role="group"
+                aria-label="Filter by category"
+                className="mt-3 flex flex-wrap gap-1.5"
+              >
                 {FILTERS.map((f) => (
                   <button
                     key={f}
@@ -480,7 +505,10 @@ function Index() {
               ? {
                   name: editing.name,
                   category: editing.category,
-                  rating: editing.manual && editing.estimated_rating === "Not specified" ? "" : editing.estimated_rating,
+                  rating:
+                    editing.manual && editing.estimated_rating === "Not specified"
+                      ? ""
+                      : editing.estimated_rating,
                 }
               : { name: "", category: "Passive", rating: "" }
           }

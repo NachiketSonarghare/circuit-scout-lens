@@ -38,7 +38,8 @@ describe("parseScanResult", () => {
   });
 
   it("reads JSON wrapped in a markdown code fence", () => {
-    const raw = "```json\n" + JSON.stringify({ board_summary: "B", components: [part()] }) + "\n```";
+    const raw =
+      "```json\n" + JSON.stringify({ board_summary: "B", components: [part()] }) + "\n```";
     expect(parseScanResult(raw)?.components[0]?.name).toBe("5V Relay");
   });
 

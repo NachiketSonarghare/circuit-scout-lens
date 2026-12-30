@@ -1,17 +1,10 @@
 import { parseScanResult, type ScanResult } from "./circuit";
 
 export type ScanFailureCode =
-  | "no_key"
-  | "bad_key"
-  | "rate_limited"
-  | "blocked"
-  | "bad_json"
-  | "api_error"
-  | "network";
+  "no_key" | "bad_key" | "rate_limited" | "blocked" | "bad_json" | "api_error" | "network";
 
 export type ScanResponse =
-  | { ok: true; result: ScanResult }
-  | { ok: false; code: ScanFailureCode; message: string };
+  { ok: true; result: ScanResult } | { ok: false; code: ScanFailureCode; message: string };
 
 const DEFAULT_MODEL = "gemini-flash-latest";
 
@@ -92,10 +85,16 @@ export async function analyzeBoard(input: {
     const detail = await res.text().catch(() => "");
     console.error("Gemini error", res.status, detail.slice(0, 500));
     if (res.status === 429) {
-      return fail("rate_limited", "The AI service is busy or over its quota. Wait a minute and try again.");
+      return fail(
+        "rate_limited",
+        "The AI service is busy or over its quota. Wait a minute and try again.",
+      );
     }
     if (res.status === 401 || res.status === 403 || /API key not valid/i.test(detail)) {
-      return fail("bad_key", "The Gemini API key was rejected. Check that the key is correct and active.");
+      return fail(
+        "bad_key",
+        "The Gemini API key was rejected. Check that the key is correct and active.",
+      );
     }
     return fail("api_error", "The AI service returned an error. Please try again.");
   }
@@ -115,7 +114,10 @@ export async function analyzeBoard(input: {
   const result = parseScanResult(text);
   if (!result) {
     console.error("Gemini returned unparseable JSON", text.slice(0, 500));
-    return fail("bad_json", "The AI reply wasn't in the expected format. Scanning again usually fixes this.");
+    return fail(
+      "bad_json",
+      "The AI reply wasn't in the expected format. Scanning again usually fixes this.",
+    );
   }
   return { ok: true, result };
 }

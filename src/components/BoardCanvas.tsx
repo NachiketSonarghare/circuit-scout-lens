@@ -72,7 +72,11 @@ export function BoardCanvas({
             const selected = c.id === selectedId;
             const labelVisible = showLabels || selected;
             const align =
-              c.x < 15 ? "left-0 -translate-x-3" : c.x > 85 ? "right-0 translate-x-3" : "left-0 -translate-x-1/2";
+              c.x < 15
+                ? "left-0 -translate-x-3"
+                : c.x > 85
+                  ? "right-0 translate-x-3"
+                  : "left-0 -translate-x-1/2";
             return (
               <div
                 key={c.id}

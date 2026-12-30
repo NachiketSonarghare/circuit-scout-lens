@@ -170,7 +170,11 @@ export const SAMPLE_RESULT: ScanResult = {
       role: "An electrically operated switch. Energising the coil pulls the COM contact from NC over to NO, so a small 5 V signal can switch a much larger load.",
       polarity_or_pinout_warning:
         "Never drive the coil straight from a microcontroller pin — it needs about 70 mA. Keep mains wiring away from the low-voltage side and do not exceed the 10 A contact rating.",
-      substitutes: ["JQC-3FF-S-Z 5V relay", "HK4100F 5V relay (3 A)", "5V solid-state relay module"],
+      substitutes: [
+        "JQC-3FF-S-Z 5V relay",
+        "HK4100F 5V relay (3 A)",
+        "5V solid-state relay module",
+      ],
       search_query: "SRD-05VDC-SL-C 5V relay",
       x: 38.8,
       y: 50,
@@ -183,7 +187,11 @@ export const SAMPLE_RESULT: ScanResult = {
       role: "Connects the switched load to the relay contacts: Normally Open (NO), Common (COM) and Normally Closed (NC).",
       polarity_or_pinout_warning:
         "Confirm which screw is NO, COM and NC from the silkscreen before wiring. Switch off and unplug mains before touching these screws.",
-      substitutes: ["KF301-3P terminal block", "Pluggable 5.08 mm terminal", "WAGO lever connector (off-board)"],
+      substitutes: [
+        "KF301-3P terminal block",
+        "Pluggable 5.08 mm terminal",
+        "WAGO lever connector (off-board)",
+      ],
       search_query: "KF301 3 pin screw terminal block 5.08mm",
       x: 13.1,
       y: 50,
@@ -274,7 +282,11 @@ export const SAMPLE_RESULT: ScanResult = {
       role: "Connects the module to a microcontroller: 5 V supply, ground and the control input.",
       polarity_or_pinout_warning:
         "Swapping VCC and GND can destroy the optocoupler and transistor. Many of these modules are active-LOW — the relay turns on when IN is pulled to ground.",
-      substitutes: ["Jumper wires soldered directly", "JST-XH 3-pin connector", "Dupont header strip"],
+      substitutes: [
+        "Jumper wires soldered directly",
+        "JST-XH 3-pin connector",
+        "Dupont header strip",
+      ],
       search_query: "2.54mm male pin header strip",
       x: 87.5,
       y: 50,

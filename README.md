@@ -37,11 +37,11 @@ Optional: set `GEMINI_MODEL` to use a different Gemini vision model (default `ge
 
 ## Project map
 
-| Path | What it holds |
-| --- | --- |
-| `src/routes/index.tsx` | The single page: upload, board, details, list |
-| `src/components/` | Board canvas with pins, details card, pin editor, upload panel |
-| `src/lib/circuit.ts` | Types, reply parsing, shopping links, sample board data |
-| `src/lib/scan.server.ts` | Gemini prompt and request (server only) |
-| `public/sample-relay-board.svg` | Sample board illustration |
-| `public/manifest.webmanifest` | Home-screen install details |
+| Path                            | What it holds                                                  |
+| ------------------------------- | -------------------------------------------------------------- |
+| `src/routes/index.tsx`          | The single page: upload, board, details, list                  |
+| `src/components/`               | Board canvas with pins, details card, pin editor, upload panel |
+| `src/lib/circuit.ts`            | Types, reply parsing, shopping links, sample board data        |
+| `src/lib/scan.server.ts`        | Gemini prompt and request (server only)                        |
+| `public/sample-relay-board.svg` | Sample board illustration                                      |
+| `public/manifest.webmanifest`   | Home-screen install details                                    |
