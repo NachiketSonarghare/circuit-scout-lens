@@ -21,6 +21,8 @@ Return ONLY valid JSON (no markdown, no commentary) matching exactly this shape:
       "name": "Component name (e.g. Electrolytic Capacitor, 5V Relay, CPU Socket)",
       "category": "Active | Passive | Power | Connector",
       "estimated_rating": "Visible marking or typical rating (mark uncertain values clearly, e.g. 'approx.' or 'typical')",
+      "confidence": "high | medium | low",
+      "confidence_pct": 0-100,
       "role": "1-2 sentence plain-English explanation of what it does",
       "polarity_or_pinout_warning": "Specific wiring/polarity/ESD caution to avoid damaging the part",
       "substitutes": ["Common lab substitute 1", "Substitute 2"],
@@ -31,6 +33,8 @@ Return ONLY valid JSON (no markdown, no commentary) matching exactly this shape:
   ]
 }
 "category" must be exactly one of: Active, Passive, Power, Connector.
+"confidence" is how sure you are of the part's identity and rating: "high" when the marking is legible, "medium" when you recognised the part type but the rating is inferred, "low" when the identification is a guess.
+"confidence_pct" is the same certainty as a number (0-100).
 "x" and "y" are the centre of the component as percentages (0-100) of the image width and height, measured from the top-left corner.`;
 
 function fail(code: ScanFailureCode, message: string): ScanResponse {

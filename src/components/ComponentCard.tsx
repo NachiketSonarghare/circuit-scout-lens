@@ -1,16 +1,45 @@
-import { ExternalLink, ShieldAlert, X } from "lucide-react";
-import { shoppingLinks, type CircuitComponent } from "@/lib/circuit";
+import {
+  BookOpenText,
+  Check,
+  ExternalLink,
+  ListPlus,
+  ShieldAlert,
+  ShoppingCart,
+  X,
+} from "lucide-react";
+import { datasheetUrl, shoppingLinks, type CircuitComponent, type Confidence } from "@/lib/circuit";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { CATEGORY_BADGE } from "./category";
 
+const CONFIDENCE_BADGE: Record<Confidence, { label: string; className: string }> = {
+  high: {
+    label: "High confidence",
+    className: "border-success-border bg-success text-success-foreground",
+  },
+  medium: {
+    label: "Check value",
+    className: "border-warning-border bg-warning text-warning-foreground",
+  },
+  low: {
+    label: "Verify w/ DMM",
+    className: "border-destructive/30 bg-destructive/10 text-destructive",
+  },
+};
+
 export function ComponentCard({
   component,
+  inBom,
+  onToggleBom,
   onClose,
 }: {
   component: CircuitComponent;
+  inBom: boolean;
+  onToggleBom: () => void;
   onClose: () => void;
 }) {
+  const uncertain = component.confidence === "medium" || component.confidence === "low";
+
   return (
     <article
       aria-label={`Details for ${component.name}`}
@@ -31,6 +60,18 @@ export function ComponentCard({
             >
               {component.category}
             </span>
+            {component.confidence && (
+              <span
+                className={cn(
+                  "rounded-md border px-2 py-0.5 text-xs font-semibold",
+                  CONFIDENCE_BADGE[component.confidence].className,
+                )}
+              >
+                {typeof component.confidence_pct === "number"
+                  ? `${CONFIDENCE_BADGE[component.confidence].label} · ${component.confidence_pct}%`
+                  : CONFIDENCE_BADGE[component.confidence].label}
+              </span>
+            )}
             {component.manual && (
               <span className="rounded-md border px-2 py-0.5 text-xs font-medium text-muted-foreground">
                 Tagged by you
@@ -51,6 +92,11 @@ export function ComponentCard({
           <dd className="mt-1 font-mono text-[0.8125rem] leading-relaxed">
             {component.estimated_rating}
           </dd>
+          {uncertain && (
+            <p className="mt-2 rounded-md bg-warning px-2.5 py-1.5 text-xs font-medium text-warning-foreground">
+              Confirm this value with a multimeter (DMM) before relying on it.
+            </p>
+          )}
         </div>
         <div>
           <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
@@ -105,7 +151,34 @@ export function ComponentCard({
         <p className="mt-2 truncate text-xs text-muted-foreground">
           Searches for “{component.search_query}”
         </p>
+        <Button asChild variant="secondary" size="sm" className="mt-2 w-full">
+          <a
+            href={datasheetUrl(component.search_query || component.name)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <BookOpenText aria-hidden />
+            Datasheet PDF
+            <ExternalLink aria-hidden />
+          </a>
+        </Button>
       </section>
+
+      <Button
+        variant={inBom ? "outline" : "default"}
+        className="mt-4 w-full"
+        onClick={onToggleBom}
+        aria-pressed={inBom}
+      >
+        {inBom ? <Check /> : <ListPlus />}
+        {inBom ? "In parts list" : "Add to BOM"}
+      </Button>
+      {inBom && (
+        <p className="mt-2 flex items-center justify-center gap-1 text-xs text-muted-foreground">
+          <ShoppingCart className="size-3" aria-hidden />
+          Quantities live in the Parts List drawer.
+        </p>
+      )}
     </article>
   );
 }

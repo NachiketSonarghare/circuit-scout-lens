@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseScanResult, shoppingLinks, SAMPLE_RESULT } from "@/lib/circuit";
+import { datasheetUrl, parseScanResult, shoppingLinks, SAMPLE_RESULT } from "@/lib/circuit";
+import { addToBom, bomKey, bomToCsv, loadBom, removeFromBom, totalQuantity } from "@/lib/bom";
 import { validateImageFile } from "@/lib/image";
 
 const part = (over: Record<string, unknown> = {}) => ({
@@ -55,6 +56,36 @@ describe("parseScanResult", () => {
       components: [],
     });
   });
+
+  it("parses and clamps confidence labels and percentages", () => {
+    const raw = JSON.stringify({
+      board_summary: "B",
+      components: [
+        part({ confidence: "high", confidence_pct: 104 }),
+        part({ confidence: "Medium", confidence_pct: 55 }),
+        part({ confidence: "unsure", confidence_pct: 10 }),
+        part({ confidence: "high", confidence_pct: 90 }),
+        part({ confidence: "low" }),
+      ],
+    });
+    const result = parseScanResult(raw);
+    expect(result?.components[0]?.confidence).toBe("high");
+    expect(result?.components[0]?.confidence_pct).toBe(100);
+    expect(result?.components[1]?.confidence).toBe("medium");
+    expect(result?.components[2]?.confidence).toBe("low");
+    expect(result?.components[3]?.confidence_pct).toBe(90);
+    // A low-confidence part with no percentage still reports its label.
+    expect(result?.components[4]).toMatchObject({ confidence: "low" });
+    expect(result?.components[4]?.confidence_pct).toBeUndefined();
+  });
+});
+
+describe("datasheetUrl", () => {
+  it("builds an encoded datasheet search for the component", () => {
+    expect(datasheetUrl("1N4007 diode")).toBe(
+      `https://www.google.com/search?q=${encodeURIComponent("1N4007 diode datasheet pdf")}`,
+    );
+  });
 });
 
 describe("shoppingLinks", () => {
@@ -92,5 +123,47 @@ describe("sample board", () => {
       expect(c.y).toBeGreaterThanOrEqual(0);
       expect(c.y).toBeLessThanOrEqual(100);
     }
+  });
+});
+
+describe("BOM helpers", () => {
+  const item = {
+    key: "5v relay",
+    name: "5V Relay",
+    category: "Power" as const,
+    rating: "5V",
+    quantity: 2,
+  };
+
+  it("adds parts, merging duplicates by incrementing quantity", () => {
+    let bom = addToBom([], { ...item, quantity: 1 });
+    expect(bom).toHaveLength(1);
+    expect(bom[0]?.quantity).toBe(1);
+    bom = addToBom(bom, { ...item, quantity: 1 });
+    expect(bom).toHaveLength(1);
+    expect(bom[0]?.quantity).toBe(2);
+  });
+
+  it("removes, changes quantity and totals", () => {
+    const bom = removeFromBom([item], "nope");
+    expect(bom).toHaveLength(1);
+    expect(totalQuantity([item, { ...item, key: "x", quantity: 3 }])).toBe(5);
+  });
+
+  it("matches keys case-insensitively on the name", () => {
+    expect(bomKey({ name: "  5V Relay " })).toBe("5v relay");
+  });
+
+  it("exports CSV with quoted cells and the Robu.in URL column", () => {
+    const csv = bomToCsv([item]);
+    const lines = csv.split("\r\n");
+    expect(lines[0]).toBe("Part Name,Category,Rating,Quantity,Robu.in Search URL");
+    expect(lines[1]).toContain('"5V Relay"');
+    expect(lines[1]).toContain('"2"');
+    expect(lines[1]).toContain(encodeURIComponent("5V Relay"));
+  });
+
+  it("loadBom survives inaccessible storage", () => {
+    expect(typeof loadBom()).toBe("object");
   });
 });

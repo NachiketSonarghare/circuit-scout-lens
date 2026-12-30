@@ -4,6 +4,9 @@ export const CATEGORIES = ["Active", "Passive", "Power", "Connector"] as const;
 export type Category = (typeof CATEGORIES)[number];
 export type CategoryFilter = Category | "All";
 
+export const CONFIDENCES = ["high", "medium", "low"] as const;
+export type Confidence = (typeof CONFIDENCES)[number];
+
 export const MAX_COMPONENTS = 10;
 
 export interface CircuitComponent {
@@ -11,6 +14,9 @@ export interface CircuitComponent {
   name: string;
   category: Category;
   estimated_rating: string;
+  /** How sure the vision model was about this part's identity and rating. */
+  confidence?: Confidence;
+  confidence_pct?: number;
   role: string;
   polarity_or_pinout_warning: string;
   substitutes: string[];
@@ -40,6 +46,20 @@ function clampPercent(n: number): number {
   return Math.round(Math.min(100, Math.max(0, n)) * 10) / 10;
 }
 
+function clampPct(n: number): number {
+  return Math.round(Math.min(100, Math.max(0, n)));
+}
+
+function normalizeConfidence(label: string, pct: number): Confidence | null {
+  const v = label.trim().toLowerCase();
+  const named = CONFIDENCES.find((c) => v === c || v.startsWith(c));
+  if (named) return named;
+  if (pct >= 80) return "high";
+  if (pct >= 50) return "medium";
+  if (pct > 0) return "low";
+  return null;
+}
+
 const rawResultSchema = z.object({
   board_summary: z.string().catch(""),
   components: z.array(z.unknown()),
@@ -49,6 +69,8 @@ const rawComponentSchema = z.object({
   name: z.string().trim().min(1),
   category: z.string().catch(""),
   estimated_rating: z.string().catch(""),
+  confidence: z.string().catch(""),
+  confidence_pct: z.coerce.number().catch(0),
   role: z.string().catch(""),
   polarity_or_pinout_warning: z.string().catch(""),
   substitutes: z.array(z.string()).catch([]),
@@ -93,11 +115,15 @@ export function parseScanResult(raw: string): ScanResult | null {
     const c = rawComponentSchema.safeParse(item);
     if (!c.success) continue;
     const d = c.data;
+    const confidence = normalizeConfidence(d.confidence, d.confidence_pct);
+    const pct = clampPct(d.confidence_pct);
     components.push({
       id: components.length + 1,
       name: d.name,
       category: normalizeCategory(d.category),
       estimated_rating: d.estimated_rating.trim() || "Not visible",
+      ...(confidence ? { confidence } : {}),
+      ...(confidence && pct > 0 ? { confidence_pct: pct } : {}),
       role: d.role.trim() || "No description available.",
       polarity_or_pinout_warning:
         d.polarity_or_pinout_warning.trim() ||
@@ -116,16 +142,24 @@ export interface ShoppingLink {
   url: string;
 }
 
+export function robuSearchUrl(searchQuery: string): string {
+  return `https://robu.in/?s=${encodeURIComponent(searchQuery.trim())}&post_type=product`;
+}
+
 export function shoppingLinks(searchQuery: string): ShoppingLink[] {
   const q = encodeURIComponent(searchQuery.trim());
   return [
-    { store: "Robu.in", url: `https://robu.in/?s=${q}&post_type=product` },
+    { store: "Robu.in", url: robuSearchUrl(searchQuery) },
     {
       store: "ElectronicsComp",
       url: `https://www.electronicscomp.com/index.php?route=product/search&search=${q}`,
     },
     { store: "Amazon.in", url: `https://www.amazon.in/s?k=${q}` },
   ];
+}
+
+export function datasheetUrl(componentName: string): string {
+  return `https://www.google.com/search?q=${encodeURIComponent(`${componentName.trim()} datasheet pdf`)}`;
 }
 
 export function makeManualComponent(input: {
@@ -167,6 +201,8 @@ export const SAMPLE_RESULT: ScanResult = {
       name: "5V SPDT Relay (SRD-05VDC-SL-C)",
       category: "Power",
       estimated_rating: "Coil 5 V DC (~70 mA) · Contacts 10 A 250 V AC / 10 A 30 V DC",
+      confidence: "high",
+      confidence_pct: 96,
       role: "An electrically operated switch. Energising the coil pulls the COM contact from NC over to NO, so a small 5 V signal can switch a much larger load.",
       polarity_or_pinout_warning:
         "Never drive the coil straight from a microcontroller pin — it needs about 70 mA. Keep mains wiring away from the low-voltage side and do not exceed the 10 A contact rating.",
@@ -184,6 +220,8 @@ export const SAMPLE_RESULT: ScanResult = {
       name: "3-Pin Screw Terminal Block",
       category: "Connector",
       estimated_rating: "5.08 mm pitch · typically 10 A, 300 V",
+      confidence: "high",
+      confidence_pct: 93,
       role: "Connects the switched load to the relay contacts: Normally Open (NO), Common (COM) and Normally Closed (NC).",
       polarity_or_pinout_warning:
         "Confirm which screw is NO, COM and NC from the silkscreen before wiring. Switch off and unplug mains before touching these screws.",
@@ -201,6 +239,8 @@ export const SAMPLE_RESULT: ScanResult = {
       name: "Flyback Diode (1N4007)",
       category: "Passive",
       estimated_rating: "1 A, 1000 V PIV",
+      confidence: "medium",
+      confidence_pct: 72,
       role: "Sits across the relay coil and safely absorbs the voltage spike produced when the coil is switched off, protecting the transistor.",
       polarity_or_pinout_warning:
         "The silver band is the cathode and must face the +5 V side of the coil. Fitted backwards it shorts the supply through the transistor.",
@@ -214,6 +254,8 @@ export const SAMPLE_RESULT: ScanResult = {
       name: "NPN Driver Transistor (S8050)",
       category: "Active",
       estimated_rating: "25 V, 500 mA (TO-92)",
+      confidence: "medium",
+      confidence_pct: 68,
       role: "Amplifies the small input current into the ~70 mA needed to energise the relay coil.",
       polarity_or_pinout_warning:
         "TO-92 pin order differs between parts: S8050 is E-B-C, BC547 is C-B-E (flat side facing you). Check before substituting, and always keep a base resistor in series.",
@@ -227,6 +269,8 @@ export const SAMPLE_RESULT: ScanResult = {
       name: "Optocoupler (PC817)",
       category: "Active",
       estimated_rating: "Isolation 5 kV · LED 1.2 V, 20 mA typ.",
+      confidence: "high",
+      confidence_pct: 90,
       role: "Passes the control signal across using light, electrically isolating the microcontroller from the relay side.",
       polarity_or_pinout_warning:
         "The dot marks pin 1 (anode). Pins 1–2 are the input LED, pins 4–3 the output collector–emitter. Never apply voltage to the LED without a series resistor.",
@@ -240,6 +284,8 @@ export const SAMPLE_RESULT: ScanResult = {
       name: "Base Resistor (1 kΩ)",
       category: "Passive",
       estimated_rating: "1 kΩ ±5 %, 1/4 W (brown-black-red-gold)",
+      confidence: "medium",
+      confidence_pct: 60,
       role: "Limits the current flowing into the transistor base so the input stage is not overloaded.",
       polarity_or_pinout_warning:
         "Resistors have no polarity. Do not go much below about 470 Ω here or the input stage may be over-driven.",
@@ -253,6 +299,8 @@ export const SAMPLE_RESULT: ScanResult = {
       name: "Power LED (Red)",
       category: "Passive",
       estimated_rating: "~2.0 V, 10–20 mA",
+      confidence: "high",
+      confidence_pct: 88,
       role: "Lights up whenever the module is powered from VCC.",
       polarity_or_pinout_warning:
         "The longer lead is the anode (+); the flat edge marks the cathode. Always use a series resistor of 330 Ω – 1 kΩ on 5 V.",
@@ -266,6 +314,8 @@ export const SAMPLE_RESULT: ScanResult = {
       name: "Status LED (Green)",
       category: "Passive",
       estimated_rating: "~2.2 V, 10–20 mA",
+      confidence: "high",
+      confidence_pct: 88,
       role: "Lights up when the input is active and the relay is energised.",
       polarity_or_pinout_warning:
         "Polarised: the longer lead is the anode (+). Reversed it simply will not light; without a series resistor it burns out.",
@@ -279,6 +329,8 @@ export const SAMPLE_RESULT: ScanResult = {
       name: "3-Pin Male Header (VCC · GND · IN)",
       category: "Connector",
       estimated_rating: "2.54 mm pitch · 5 V logic",
+      confidence: "high",
+      confidence_pct: 95,
       role: "Connects the module to a microcontroller: 5 V supply, ground and the control input.",
       polarity_or_pinout_warning:
         "Swapping VCC and GND can destroy the optocoupler and transistor. Many of these modules are active-LOW — the relay turns on when IN is pulled to ground.",

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import {
   CircuitBoard,
@@ -9,10 +9,12 @@ import {
   MapPinPlus,
   MousePointerClick,
   RefreshCw,
+  ShoppingCart,
   Trash2,
   TriangleAlert,
 } from "lucide-react";
 import { BoardCanvas, type Board } from "@/components/BoardCanvas";
+import { BomDrawer } from "@/components/BomDrawer";
 import { ComponentCard } from "@/components/ComponentCard";
 import { PinEditorDialog, type PinDraft } from "@/components/PinEditorDialog";
 import { UploadPanel } from "@/components/UploadPanel";
@@ -28,6 +30,7 @@ import {
   type CategoryFilter,
   type CircuitComponent,
 } from "@/lib/circuit";
+import { addToBom, bomKey, loadBom, saveBom, totalQuantity, type BomItem } from "@/lib/bom";
 import { prepareImage, validateImageFile } from "@/lib/image";
 import { scanBoard } from "@/lib/scan.functions";
 import { cn } from "@/lib/utils";
@@ -77,8 +80,39 @@ function Index() {
   const [fileError, setFileError] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const [editor, setEditor] = useState<Editor | null>(null);
+  const [bom, setBom] = useState<BomItem[]>([]);
+  const [bomOpen, setBomOpen] = useState(false);
   const scanToken = useRef(0);
   const detailRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setBom(loadBom());
+  }, []);
+
+  useEffect(() => {
+    saveBom(bom);
+  }, [bom]);
+
+  const bomCount = useMemo(() => totalQuantity(bom), [bom]);
+  const selectedInBom = selected ? bom.some((i) => i.key === bomKey(selected)) : false;
+
+  function toggleBom() {
+    if (!selected) return;
+    const key = bomKey(selected);
+    if (bom.some((i) => i.key === key)) {
+      setBom(bom.filter((i) => i.key !== key));
+    } else {
+      setBom(
+        addToBom(bom, {
+          key,
+          name: selected.name,
+          category: selected.category,
+          rating: selected.estimated_rating,
+          quantity: 1,
+        }),
+      );
+    }
+  }
 
   const scanning = status === "scanning";
   const visible = filter === "All" ? components : components.filter((c) => c.category === filter);
@@ -251,6 +285,23 @@ function Index() {
               Know every part on the board before you power it up
             </p>
           </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="relative"
+              onClick={() => setBomOpen(true)}
+              aria-label={`Open parts list, ${bomCount} item${bomCount === 1 ? "" : "s"}`}
+            >
+              <ShoppingCart />
+              <span className="hidden sm:inline">Parts List</span>
+              {bomCount > 0 && (
+                <span className="absolute -top-2 -right-2 flex min-w-5 items-center justify-center rounded-full bg-primary px-1 font-mono text-[0.625rem] font-bold text-primary-foreground">
+                  {bomCount}
+                </span>
+              )}
+            </Button>
+          </div>
         </div>
       </header>
 
@@ -402,7 +453,12 @@ function Index() {
               className="scroll-mt-4 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2"
             >
               {selected ? (
-                <ComponentCard component={selected} onClose={() => setSelectedId(null)} />
+                <ComponentCard
+                  component={selected}
+                  inBom={selectedInBom}
+                  onToggleBom={toggleBom}
+                  onClose={() => setSelectedId(null)}
+                />
               ) : (
                 <div className="rounded-xl border border-dashed bg-card p-6 text-center">
                   <MousePointerClick className="mx-auto size-7 text-primary" aria-hidden />
@@ -495,6 +551,8 @@ function Index() {
           before wiring or powering a circuit.
         </p>
       </main>
+
+      <BomDrawer open={bomOpen} items={bom} onOpenChange={setBomOpen} onItemsChange={setBom} />
 
       {editor && (
         <PinEditorDialog
