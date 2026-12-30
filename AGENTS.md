@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## CircuitLens decisions
+- Board photos are analysed by Google Gemini through the user's own `GEMINI_API_KEY`, read only in `src/lib/scan.server.ts` behind a server function; never call Gemini from the browser. Why: the user chose their own key and it must stay private.
+- Installable via web manifest only; no service worker. Why: offline use was not requested and workers break previews.

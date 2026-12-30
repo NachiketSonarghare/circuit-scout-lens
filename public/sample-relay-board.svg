@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" font-family="Arial, Helvetica, sans-serif">
+  <defs>
+    <linearGradient id="pcb" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b5fa6"/><stop offset="1" stop-color="#134279"/>
+    </linearGradient>
+    <linearGradient id="relay" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b8ef0"/><stop offset="1" stop-color="#1c5fc4"/>
+    </linearGradient>
+    <radialGradient id="ledR" cx="0.4" cy="0.35" r="0.7">
+      <stop offset="0" stop-color="#fecaca"/><stop offset="0.5" stop-color="#ef4444"/><stop offset="1" stop-color="#991b1b"/>
+    </radialGradient>
+    <radialGradient id="ledG" cx="0.4" cy="0.35" r="0.7">
+      <stop offset="0" stop-color="#bbf7d0"/><stop offset="0.5" stop-color="#22c55e"/><stop offset="1" stop-color="#166534"/>
+    </radialGradient>
+    <radialGradient id="screw" cx="0.4" cy="0.35" r="0.8">
+      <stop offset="0" stop-color="#f8fafc"/><stop offset="1" stop-color="#94a3b8"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="500" fill="#d8dee8"/>
+  <rect x="46" y="48" width="720" height="420" rx="18" fill="#0f172a" opacity="0.18"/>
+  <rect x="40" y="40" width="720" height="420" rx="18" fill="url(#pcb)"/>
+  <g fill="none" stroke="#3f86d2" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="0.75">
+    <path d="M150 185H190M150 250H190M150 315H190"/>
+    <path d="M430 170H455V122H475M535 122H570V120H585"/>
+    <path d="M430 250H476M524 228H560V225H578M632 225H660V250H682"/>
+    <path d="M500 244V298M532 325H585M615 330H660V300H682"/>
+    <path d="M615 120H660V200H682"/>
+  </g>
+  <g>
+    <circle cx="72" cy="72" r="15" fill="#c9a84a"/><circle cx="72" cy="72" r="9" fill="#d8dee8"/>
+    <circle cx="728" cy="72" r="15" fill="#c9a84a"/><circle cx="728" cy="72" r="9" fill="#d8dee8"/>
+    <circle cx="72" cy="428" r="15" fill="#c9a84a"/><circle cx="72" cy="428" r="9" fill="#d8dee8"/>
+    <circle cx="728" cy="428" r="15" fill="#c9a84a"/><circle cx="728" cy="428" r="9" fill="#d8dee8"/>
+  </g>
+  <!-- screw terminal -->
+  <rect x="60" y="150" width="90" height="200" rx="6" fill="#2f9e63"/>
+  <rect x="60" y="150" width="90" height="200" rx="6" fill="none" stroke="#1f7a49" stroke-width="3"/>
+  <g>
+    <circle cx="105" cy="185" r="21" fill="url(#screw)"/><path d="M90 185H120" stroke="#475569" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="105" cy="250" r="21" fill="url(#screw)"/><path d="M94 239L116 261" stroke="#475569" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="105" cy="315" r="21" fill="url(#screw)"/><path d="M90 315H120" stroke="#475569" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <g fill="#e2e8f0" font-size="12" font-weight="700">
+    <text x="92" y="140">NO</text><text x="62" y="372">NO · COM · NC</text>
+  </g>
+  <!-- relay -->
+  <rect x="190" y="130" width="240" height="240" rx="10" fill="url(#relay)"/>
+  <rect x="190" y="130" width="240" height="240" rx="10" fill="none" stroke="#174ea0" stroke-width="3"/>
+  <rect x="202" y="142" width="216" height="26" rx="6" fill="#ffffff" opacity="0.12"/>
+  <g fill="#ffffff" text-anchor="middle">
+    <text x="310" y="215" font-size="30" font-weight="700" letter-spacing="2">SONGLE</text>
+    <text x="310" y="250" font-size="19" font-weight="700">SRD-05VDC-SL-C</text>
+    <text x="310" y="282" font-size="14">10A 250VAC  10A 125VAC</text>
+    <text x="310" y="304" font-size="14">10A 30VDC  10A 28VDC</text>
+  </g>
+  <!-- diode -->
+  <path d="M455 122H555" stroke="#cbd5e1" stroke-width="4"/>
+  <rect x="475" y="108" width="60" height="28" rx="6" fill="#111827"/>
+  <rect x="520" y="108" width="9" height="28" fill="#cbd5e1"/>
+  <text x="478" y="100" fill="#e2e8f0" font-size="12" font-weight="700">D1 1N4007</text>
+  <!-- transistor -->
+  <path d="M474 232A26 26 0 1 1 526 232Z" fill="#111827"/>
+  <path d="M474 232H526" stroke="#374151" stroke-width="3"/>
+  <g fill="#c9a84a"><circle cx="484" cy="244" r="5"/><circle cx="500" cy="244" r="5"/><circle cx="516" cy="244" r="5"/></g>
+  <text x="534" y="204" fill="#e2e8f0" font-size="12" font-weight="700">Q1</text>
+  <text x="500" y="226" fill="#9ca3af" font-size="9" text-anchor="middle">S8050</text>
+  <!-- optocoupler -->
+  <g fill="#cbd5e1"><rect x="458" y="306" width="12" height="8"/><rect x="458" y="336" width="12" height="8"/><rect x="530" y="306" width="12" height="8"/><rect x="530" y="336" width="12" height="8"/></g>
+  <rect x="468" y="298" width="64" height="54" rx="4" fill="#1f2937"/>
+  <circle cx="478" cy="308" r="3.5" fill="#9ca3af"/>
+  <text x="500" y="331" fill="#d1d5db" font-size="13" font-weight="700" text-anchor="middle">PC817</text>
+  <text x="470" y="370" fill="#e2e8f0" font-size="12" font-weight="700">U1</text>
+  <!-- resistor -->
+  <path d="M560 225H650" stroke="#cbd5e1" stroke-width="4"/>
+  <rect x="578" y="213" width="54" height="24" rx="11" fill="#d9b98a"/>
+  <rect x="588" y="213" width="5" height="24" fill="#7c2d12"/><rect x="599" y="213" width="5" height="24" fill="#111827"/>
+  <rect x="610" y="213" width="5" height="24" fill="#dc2626"/><rect x="622" y="213" width="4" height="24" fill="#c9a84a"/>
+  <text x="592" y="205" fill="#e2e8f0" font-size="12" font-weight="700">R1</text>
+  <!-- LEDs -->
+  <circle cx="600" cy="120" r="17" fill="#0f172a" opacity="0.35"/><circle cx="600" cy="120" r="15" fill="url(#ledR)"/>
+  <text x="585" y="92" fill="#e2e8f0" font-size="12" font-weight="700">PWR</text>
+  <circle cx="600" cy="330" r="17" fill="#0f172a" opacity="0.35"/><circle cx="600" cy="330" r="15" fill="url(#ledG)"/>
+  <text x="592" y="366" fill="#e2e8f0" font-size="12" font-weight="700">IN</text>
+  <!-- pin header -->
+  <rect x="682" y="172" width="36" height="156" rx="4" fill="#111827"/>
+  <g fill="#e3c15c"><rect x="693" y="193" width="14" height="14"/><rect x="693" y="243" width="14" height="14"/><rect x="693" y="293" width="14" height="14"/></g>
+  <g fill="#e2e8f0" font-size="11" font-weight="700"><text x="723" y="204">VCC</text><text x="723" y="254">GND</text><text x="729" y="304">IN</text></g>
+  <text x="400" y="440" fill="#e2e8f0" font-size="14" font-weight="700" text-anchor="middle" letter-spacing="1.5">1 CHANNEL RELAY MODULE · 5V</text>
+</svg>

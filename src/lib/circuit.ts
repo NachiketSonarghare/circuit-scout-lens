@@ -1,0 +1,283 @@
+import { z } from "zod";
+
+export const CATEGORIES = ["Active", "Passive", "Power", "Connector"] as const;
+export type Category = (typeof CATEGORIES)[number];
+export type CategoryFilter = Category | "All";
+
+export const MAX_COMPONENTS = 10;
+
+export interface CircuitComponent {
+  id: number;
+  name: string;
+  category: Category;
+  estimated_rating: string;
+  role: string;
+  polarity_or_pinout_warning: string;
+  substitutes: string[];
+  search_query: string;
+  /** Percentage (0–100) from the left edge of the image. */
+  x: number;
+  /** Percentage (0–100) from the top edge of the image. */
+  y: number;
+  manual?: boolean;
+}
+
+export interface ScanResult {
+  board_summary: string;
+  components: CircuitComponent[];
+}
+
+export function isCategory(value: unknown): value is Category {
+  return typeof value === "string" && (CATEGORIES as readonly string[]).includes(value);
+}
+
+function normalizeCategory(value: string): Category {
+  const v = value.trim().toLowerCase();
+  return CATEGORIES.find((c) => v.startsWith(c.toLowerCase())) ?? "Passive";
+}
+
+function clampPercent(n: number): number {
+  return Math.round(Math.min(100, Math.max(0, n)) * 10) / 10;
+}
+
+const rawResultSchema = z.object({
+  board_summary: z.string().catch(""),
+  components: z.array(z.unknown()),
+});
+
+const rawComponentSchema = z.object({
+  name: z.string().trim().min(1),
+  category: z.string().catch(""),
+  estimated_rating: z.string().catch(""),
+  role: z.string().catch(""),
+  polarity_or_pinout_warning: z.string().catch(""),
+  substitutes: z.array(z.string()).catch([]),
+  search_query: z.string().catch(""),
+  x: z.coerce.number(),
+  y: z.coerce.number(),
+});
+
+function extractJson(raw: string): unknown {
+  const text = raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/```\s*$/, "")
+    .trim();
+  try {
+    return JSON.parse(text);
+  } catch {
+    const start = text.indexOf("{");
+    const end = text.lastIndexOf("}");
+    if (start === -1 || end <= start) return undefined;
+    try {
+      return JSON.parse(text.slice(start, end + 1));
+    } catch {
+      return undefined;
+    }
+  }
+}
+
+/**
+ * Turns the vision model's text reply into a clean ScanResult.
+ * Returns null when the reply is not usable JSON; drops parts without a name
+ * or position, keeps at most MAX_COMPONENTS, clamps coordinates to 0–100 and
+ * renumbers ids from 1.
+ */
+export function parseScanResult(raw: string): ScanResult | null {
+  const parsed = rawResultSchema.safeParse(extractJson(raw));
+  if (!parsed.success) return null;
+
+  const components: CircuitComponent[] = [];
+  for (const item of parsed.data.components) {
+    if (components.length >= MAX_COMPONENTS) break;
+    const c = rawComponentSchema.safeParse(item);
+    if (!c.success) continue;
+    const d = c.data;
+    components.push({
+      id: components.length + 1,
+      name: d.name,
+      category: normalizeCategory(d.category),
+      estimated_rating: d.estimated_rating.trim() || "Not visible",
+      role: d.role.trim() || "No description available.",
+      polarity_or_pinout_warning:
+        d.polarity_or_pinout_warning.trim() ||
+        "Check the datasheet for pinout and polarity before wiring this part.",
+      substitutes: d.substitutes.map((s) => s.trim()).filter(Boolean),
+      search_query: d.search_query.trim() || d.name,
+      x: clampPercent(d.x),
+      y: clampPercent(d.y),
+    });
+  }
+  return { board_summary: parsed.data.board_summary.trim(), components };
+}
+
+export interface ShoppingLink {
+  store: string;
+  url: string;
+}
+
+export function shoppingLinks(searchQuery: string): ShoppingLink[] {
+  const q = encodeURIComponent(searchQuery.trim());
+  return [
+    { store: "Robu.in", url: `https://robu.in/?s=${q}&post_type=product` },
+    {
+      store: "ElectronicsComp",
+      url: `https://www.electronicscomp.com/index.php?route=product/search&search=${q}`,
+    },
+    { store: "Amazon.in", url: `https://www.amazon.in/s?k=${q}` },
+  ];
+}
+
+export function makeManualComponent(input: {
+  id: number;
+  name: string;
+  category: Category;
+  rating: string;
+  x: number;
+  y: number;
+}): CircuitComponent {
+  return {
+    id: input.id,
+    name: input.name,
+    category: input.category,
+    estimated_rating: input.rating.trim() || "Not specified",
+    role: "Tagged by you — there is no AI description for this part.",
+    polarity_or_pinout_warning:
+      "Check the datasheet for pinout and polarity before wiring this part.",
+    substitutes: [],
+    search_query: input.name,
+    x: clampPercent(input.x),
+    y: clampPercent(input.y),
+    manual: true,
+  };
+}
+
+export const SAMPLE_BOARD = {
+  src: "/sample-relay-board.svg",
+  width: 800,
+  height: 500,
+} as const;
+
+export const SAMPLE_RESULT: ScanResult = {
+  board_summary:
+    "Single-channel 5 V relay module: an opto-isolated logic input drives an NPN transistor that switches the relay coil, letting a microcontroller control mains or high-current loads.",
+  components: [
+    {
+      id: 1,
+      name: "5V SPDT Relay (SRD-05VDC-SL-C)",
+      category: "Power",
+      estimated_rating: "Coil 5 V DC (~70 mA) · Contacts 10 A 250 V AC / 10 A 30 V DC",
+      role: "An electrically operated switch. Energising the coil pulls the COM contact from NC over to NO, so a small 5 V signal can switch a much larger load.",
+      polarity_or_pinout_warning:
+        "Never drive the coil straight from a microcontroller pin — it needs about 70 mA. Keep mains wiring away from the low-voltage side and do not exceed the 10 A contact rating.",
+      substitutes: ["JQC-3FF-S-Z 5V relay", "HK4100F 5V relay (3 A)", "5V solid-state relay module"],
+      search_query: "SRD-05VDC-SL-C 5V relay",
+      x: 38.8,
+      y: 50,
+    },
+    {
+      id: 2,
+      name: "3-Pin Screw Terminal Block",
+      category: "Connector",
+      estimated_rating: "5.08 mm pitch · typically 10 A, 300 V",
+      role: "Connects the switched load to the relay contacts: Normally Open (NO), Common (COM) and Normally Closed (NC).",
+      polarity_or_pinout_warning:
+        "Confirm which screw is NO, COM and NC from the silkscreen before wiring. Switch off and unplug mains before touching these screws.",
+      substitutes: ["KF301-3P terminal block", "Pluggable 5.08 mm terminal", "WAGO lever connector (off-board)"],
+      search_query: "KF301 3 pin screw terminal block 5.08mm",
+      x: 13.1,
+      y: 50,
+    },
+    {
+      id: 3,
+      name: "Flyback Diode (1N4007)",
+      category: "Passive",
+      estimated_rating: "1 A, 1000 V PIV",
+      role: "Sits across the relay coil and safely absorbs the voltage spike produced when the coil is switched off, protecting the transistor.",
+      polarity_or_pinout_warning:
+        "The silver band is the cathode and must face the +5 V side of the coil. Fitted backwards it shorts the supply through the transistor.",
+      substitutes: ["1N4001–1N4006", "1N4148 (small relays only)", "1N5819 Schottky"],
+      search_query: "1N4007 diode",
+      x: 63.1,
+      y: 24.4,
+    },
+    {
+      id: 4,
+      name: "NPN Driver Transistor (S8050)",
+      category: "Active",
+      estimated_rating: "25 V, 500 mA (TO-92)",
+      role: "Amplifies the small input current into the ~70 mA needed to energise the relay coil.",
+      polarity_or_pinout_warning:
+        "TO-92 pin order differs between parts: S8050 is E-B-C, BC547 is C-B-E (flat side facing you). Check before substituting, and always keep a base resistor in series.",
+      substitutes: ["BC547", "2N2222A", "2N3904", "SS8050"],
+      search_query: "S8050 NPN transistor TO-92",
+      x: 62.5,
+      y: 45.4,
+    },
+    {
+      id: 5,
+      name: "Optocoupler (PC817)",
+      category: "Active",
+      estimated_rating: "Isolation 5 kV · LED 1.2 V, 20 mA typ.",
+      role: "Passes the control signal across using light, electrically isolating the microcontroller from the relay side.",
+      polarity_or_pinout_warning:
+        "The dot marks pin 1 (anode). Pins 1–2 are the input LED, pins 4–3 the output collector–emitter. Never apply voltage to the LED without a series resistor.",
+      substitutes: ["EL817", "LTV-817", "4N35 (6-pin, different pinout)"],
+      search_query: "PC817 optocoupler DIP-4",
+      x: 62.5,
+      y: 65,
+    },
+    {
+      id: 6,
+      name: "Base Resistor (1 kΩ)",
+      category: "Passive",
+      estimated_rating: "1 kΩ ±5 %, 1/4 W (brown-black-red-gold)",
+      role: "Limits the current flowing into the transistor base so the input stage is not overloaded.",
+      polarity_or_pinout_warning:
+        "Resistors have no polarity. Do not go much below about 470 Ω here or the input stage may be over-driven.",
+      substitutes: ["820 Ω – 2.2 kΩ, 1/4 W", "Two 2.2 kΩ in parallel"],
+      search_query: "1k ohm resistor 1/4W",
+      x: 75.6,
+      y: 45,
+    },
+    {
+      id: 7,
+      name: "Power LED (Red)",
+      category: "Passive",
+      estimated_rating: "~2.0 V, 10–20 mA",
+      role: "Lights up whenever the module is powered from VCC.",
+      polarity_or_pinout_warning:
+        "The longer lead is the anode (+); the flat edge marks the cathode. Always use a series resistor of 330 Ω – 1 kΩ on 5 V.",
+      substitutes: ["Any 3 mm or 5 mm red LED", "0805 SMD red LED"],
+      search_query: "5mm red LED",
+      x: 75,
+      y: 24,
+    },
+    {
+      id: 8,
+      name: "Status LED (Green)",
+      category: "Passive",
+      estimated_rating: "~2.2 V, 10–20 mA",
+      role: "Lights up when the input is active and the relay is energised.",
+      polarity_or_pinout_warning:
+        "Polarised: the longer lead is the anode (+). Reversed it simply will not light; without a series resistor it burns out.",
+      substitutes: ["Any 3 mm or 5 mm green LED", "0805 SMD green LED"],
+      search_query: "5mm green LED",
+      x: 75,
+      y: 66,
+    },
+    {
+      id: 9,
+      name: "3-Pin Male Header (VCC · GND · IN)",
+      category: "Connector",
+      estimated_rating: "2.54 mm pitch · 5 V logic",
+      role: "Connects the module to a microcontroller: 5 V supply, ground and the control input.",
+      polarity_or_pinout_warning:
+        "Swapping VCC and GND can destroy the optocoupler and transistor. Many of these modules are active-LOW — the relay turns on when IN is pulled to ground.",
+      substitutes: ["Jumper wires soldered directly", "JST-XH 3-pin connector", "Dupont header strip"],
+      search_query: "2.54mm male pin header strip",
+      x: 87.5,
+      y: 50,
+    },
+  ],
+};

@@ -1,0 +1,121 @@
+import { parseScanResult, type ScanResult } from "./circuit";
+
+export type ScanFailureCode =
+  | "no_key"
+  | "bad_key"
+  | "rate_limited"
+  | "blocked"
+  | "bad_json"
+  | "api_error"
+  | "network";
+
+export type ScanResponse =
+  | { ok: true; result: ScanResult }
+  | { ok: false; code: ScanFailureCode; message: string };
+
+const DEFAULT_MODEL = "gemini-flash-latest";
+
+const PROMPT = `You are an electronics lab assistant helping B.Tech Electrical & Electronics Engineering students.
+Look at this photo of a circuit, PCB or motherboard and identify up to 10 clearly visible, recognisable components.
+Ignore microscopic SMD resistors and capacitors that cannot be identified visually. If the photo does not show electronics, return an empty components array.
+
+Return ONLY valid JSON (no markdown, no commentary) matching exactly this shape:
+{
+  "board_summary": "short description of the PCB/circuit",
+  "components": [
+    {
+      "id": 1,
+      "name": "Component name (e.g. Electrolytic Capacitor, 5V Relay, CPU Socket)",
+      "category": "Active | Passive | Power | Connector",
+      "estimated_rating": "Visible marking or typical rating (mark uncertain values clearly, e.g. 'approx.' or 'typical')",
+      "role": "1-2 sentence plain-English explanation of what it does",
+      "polarity_or_pinout_warning": "Specific wiring/polarity/ESD caution to avoid damaging the part",
+      "substitutes": ["Common lab substitute 1", "Substitute 2"],
+      "search_query": "Best search term to buy this part online in India",
+      "x": 42.5,
+      "y": 58.0
+    }
+  ]
+}
+"category" must be exactly one of: Active, Passive, Power, Connector.
+"x" and "y" are the centre of the component as percentages (0-100) of the image width and height, measured from the top-left corner.`;
+
+function fail(code: ScanFailureCode, message: string): ScanResponse {
+  return { ok: false, code, message };
+}
+
+interface GeminiReply {
+  candidates?: { content?: { parts?: { text?: string }[] } }[];
+  promptFeedback?: { blockReason?: string };
+}
+
+export async function analyzeBoard(input: {
+  imageBase64: string;
+  mimeType: string;
+}): Promise<ScanResponse> {
+  const apiKey = process.env["GEMINI_API_KEY"];
+  if (!apiKey) {
+    return fail(
+      "no_key",
+      "A Gemini API key hasn't been added, so photos can't be analysed yet. You can still explore the sample board or tag parts yourself.",
+    );
+  }
+  const model = process.env["GEMINI_MODEL"] || DEFAULT_MODEL;
+
+  let res: Response;
+  try {
+    res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify({
+          contents: [
+            {
+              role: "user",
+              parts: [
+                { inlineData: { mimeType: input.mimeType, data: input.imageBase64 } },
+                { text: PROMPT },
+              ],
+            },
+          ],
+          generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
+        }),
+      },
+    );
+  } catch (err) {
+    console.error("Gemini request failed", err);
+    return fail("network", "Couldn't reach the AI service. Check your connection and try again.");
+  }
+
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    console.error("Gemini error", res.status, detail.slice(0, 500));
+    if (res.status === 429) {
+      return fail("rate_limited", "The AI service is busy or over its quota. Wait a minute and try again.");
+    }
+    if (res.status === 401 || res.status === 403 || /API key not valid/i.test(detail)) {
+      return fail("bad_key", "The Gemini API key was rejected. Check that the key is correct and active.");
+    }
+    return fail("api_error", "The AI service returned an error. Please try again.");
+  }
+
+  let reply: GeminiReply;
+  try {
+    reply = (await res.json()) as GeminiReply;
+  } catch {
+    return fail("bad_json", "The AI reply couldn't be read. Please try again.");
+  }
+
+  if (reply.promptFeedback?.blockReason) {
+    return fail("blocked", "The AI declined to analyse this photo. Try a different picture.");
+  }
+
+  const text = (reply.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("");
+  const result = parseScanResult(text);
+  if (!result) {
+    console.error("Gemini returned unparseable JSON", text.slice(0, 500));
+    return fail("bad_json", "The AI reply wasn't in the expected format. Scanning again usually fixes this.");
+  }
+  return { ok: true, result };
+}

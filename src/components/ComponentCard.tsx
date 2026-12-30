@@ -1,0 +1,111 @@
+import { ExternalLink, ShieldAlert, X } from "lucide-react";
+import { shoppingLinks, type CircuitComponent } from "@/lib/circuit";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { CATEGORY_BADGE } from "./category";
+
+export function ComponentCard({
+  component,
+  onClose,
+}: {
+  component: CircuitComponent;
+  onClose: () => void;
+}) {
+  return (
+    <article
+      aria-label={`Details for ${component.name}`}
+      className="rounded-xl border bg-card p-5 text-card-foreground shadow-sm"
+    >
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3">
+        <span className="flex size-9 items-center justify-center rounded-full bg-primary font-mono text-sm font-semibold text-primary-foreground">
+          {component.id}
+        </span>
+        <div className="min-w-0">
+          <h2 className="font-display text-lg leading-snug font-semibold">{component.name}</h2>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+            <span
+              className={cn(
+                "rounded-md border px-2 py-0.5 text-xs font-semibold",
+                CATEGORY_BADGE[component.category],
+              )}
+            >
+              {component.category}
+            </span>
+            {component.manual && (
+              <span className="rounded-md border px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                Tagged by you
+              </span>
+            )}
+          </div>
+        </div>
+        <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close details">
+          <X />
+        </Button>
+      </div>
+
+      <dl className="mt-4 space-y-4 text-sm">
+        <div>
+          <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            Rating / spec
+          </dt>
+          <dd className="mt-1 font-mono text-[0.8125rem] leading-relaxed">
+            {component.estimated_rating}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            What it does
+          </dt>
+          <dd className="mt-1 leading-relaxed">{component.role}</dd>
+        </div>
+      </dl>
+
+      <section className="mt-4 rounded-lg border border-warning-border bg-warning p-3.5 text-warning-foreground">
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          <ShieldAlert className="size-4 shrink-0" aria-hidden />
+          Polarity &amp; Pinout Guard
+        </h3>
+        <p className="mt-1.5 text-sm leading-relaxed">{component.polarity_or_pinout_warning}</p>
+      </section>
+
+      <section className="mt-4">
+        <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          Lab-friendly substitutes
+        </h3>
+        {component.substitutes.length > 0 ? (
+          <ul className="mt-2 flex flex-wrap gap-1.5">
+            {component.substitutes.map((s) => (
+              <li
+                key={s}
+                className="rounded-md border border-success-border bg-success px-2 py-0.5 text-xs font-medium text-success-foreground"
+              >
+                {s}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-1 text-sm text-muted-foreground">No substitutes suggested.</p>
+        )}
+      </section>
+
+      <section className="mt-4">
+        <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          Buy online
+        </h3>
+        <div className="mt-2 grid gap-2 sm:grid-cols-3 lg:grid-cols-1">
+          {shoppingLinks(component.search_query).map((link) => (
+            <Button key={link.store} asChild variant="outline" size="sm">
+              <a href={link.url} target="_blank" rel="noopener noreferrer">
+                {link.store}
+                <ExternalLink aria-hidden />
+              </a>
+            </Button>
+          ))}
+        </div>
+        <p className="mt-2 truncate text-xs text-muted-foreground">
+          Searches for “{component.search_query}”
+        </p>
+      </section>
+    </article>
+  );
+}
