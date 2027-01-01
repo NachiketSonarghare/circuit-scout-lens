@@ -460,7 +460,14 @@ function Index() {
             >
               {selected ? (
                 <ComponentCard
+                  key={selected.id}
                   component={selected}
+                  context={{
+                    boardSummary: summary,
+                    ...(board.base64 && board.mimeType
+                      ? { image: { imageBase64: board.base64, mimeType: board.mimeType } }
+                      : {}),
+                  }}
                   inBom={selectedInBom}
                   onToggleBom={toggleBom}
                   onClose={() => setSelectedId(null)}

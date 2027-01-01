@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { parseComponentDetails, parseReplacements } from "./insight";
 import { askGemini } from "./scan.server";
 
 const LEVELS = ["beginner", "student", "engineer"] as const;
@@ -162,6 +163,107 @@ export const diagnoseCircuit = createServerFn({ method: "POST" })
       };
     }
     return { ok: true as const, result: parsed.data };
+  });
+
+// --- component inspector & replacements -------------------------------------
+
+const partInput = z.object({
+  image: imagePart.optional(),
+  boardSummary: z.string().max(2000),
+  component: z.object({
+    name: z.string().min(1).max(120),
+    reference: z.string().max(12).optional(),
+    category: z.string().min(1).max(20),
+    estimated_rating: z.string().max(200),
+    pinout: z.string().max(400).optional(),
+  }),
+});
+
+type PartInput = z.infer<typeof partInput>;
+
+function partContext(data: PartInput): string {
+  const c = data.component;
+  return `The part: ${c.reference ? `${c.reference}, ` : ""}${c.name} (${c.category}). Rating noted during the scan: "${c.estimated_rating || "none"}".${c.pinout ? ` Pinout noted: "${c.pinout}".` : ""}
+${data.boardSummary ? `It sits on this board: "${data.boardSummary}".` : ""}
+${data.image ? "A photo of the board is attached; read any markings on this part from it." : "No photo is available, so nothing about this part is a confirmed marking."}`;
+}
+
+const HONESTY = `Never invent a manufacturer, part number, marking or value. Use the empty string for anything you cannot establish. Do not state prices or stock.`;
+
+function detailsPrompt(data: PartInput, level: Level): string {
+  return `You are an electronics engineer writing a reference card for one component.
+${partContext(data)}
+
+${LEVEL_PROMPT[level]}
+
+Return ONLY valid JSON (no markdown, no commentary) matching exactly:
+{
+  "manufacturer": "Only if printed on the part or implied by a legible part number, else empty string",
+  "part_number": "Only if legible or given in the part name, else empty string",
+  "visible_markings": "Text/colour bands actually readable on the part, else empty string",
+  "package": "Package type, e.g. TO-92, DIP-4, radial through-hole",
+  "specs": [
+    {"label": "e.g. Voltage rating | Current rating | Power rating | Resistance | Capacitance | Frequency / switching speed", "value": "the value with units", "source": "marked | typical | unknown"}
+  ],
+  "pin_configuration": "Pin names and order, and how to find pin 1",
+  "polarity": "Polarity and how to identify it, or 'Not polarised'",
+  "operating_temperature": "Operating temperature range, or empty string",
+  "function": "What this part does in this circuit, at the requested level",
+  "applications": "Where this kind of part is typically used"
+}
+"source" is "marked" only when the value is read from a marking on the part or follows directly from a legible part number; "typical" for the usual value for this part type; "unknown" when it cannot be stated. Give 3-7 specs that are relevant to this kind of part.
+${HONESTY}`;
+}
+
+function replacementsPrompt(data: PartInput): string {
+  return `You are an electronics engineer advising a student on replacing one component.
+${partContext(data)}
+
+Suggest 2-4 real, commonly available alternative parts and judge each one by comparing specifications, not by a similar name or function alone.
+
+Return ONLY valid JSON (no markdown, no commentary) matching exactly:
+{
+  "original_summary": "One line: the key specifications of the original part that a replacement must meet",
+  "replacements": [
+    {
+      "name": "Alternative part number / name",
+      "classification": "direct | conditional | modification | not_recommended",
+      "comparison": [
+        {"parameter": "Voltage | Current | Power | Resistance | Capacitance | Frequency / switching | Pin configuration | Package | Thermal | Operating temperature", "original": "value or 'unknown'", "alternative": "value"}
+      ],
+      "advantages": ["short points"],
+      "limitations": ["short points"],
+      "required_modifications": "What must change in the circuit, or empty string"
+    }
+  ]
+}
+"direct": same pinout and package, ratings equal or better. "conditional": works only if a stated condition holds (e.g. load current below a limit). "modification": needs a different footprint, pin order or extra parts. "not_recommended": looks similar but should not be used - include one such part only when students commonly make that mistake.
+Compare only the parameters that matter for this kind of part (3-6 rows). If the original's value is not known, write "unknown" and do not classify the alternative as "direct".
+${HONESTY}`;
+}
+
+const levelInput = partInput.extend({ level: z.enum(LEVELS) });
+
+export const describeComponent = createServerFn({ method: "POST" })
+  .inputValidator((d) => levelInput.parse(d))
+  .handler(async ({ data }) => {
+    const res = await askGemini(data.image ?? null, detailsPrompt(data, data.level), 0.2);
+    if (!res.ok) return res;
+    const result = parseComponentDetails(res.text);
+    if (!result) return { ok: false as const, code: "bad_json" as const, message: BAD_FORMAT };
+    return { ok: true as const, result };
+  });
+
+export const compareReplacements = createServerFn({ method: "POST" })
+  .inputValidator((d) => partInput.parse(d))
+  .handler(async ({ data }) => {
+    const res = await askGemini(data.image ?? null, replacementsPrompt(data), 0.2);
+    if (!res.ok) return res;
+    const result = parseReplacements(res.text);
+    if (!result || result.replacements.length === 0) {
+      return { ok: false as const, code: "bad_json" as const, message: BAD_FORMAT };
+    }
+    return { ok: true as const, result };
   });
 
 // --- shared helpers ---------------------------------------------------------

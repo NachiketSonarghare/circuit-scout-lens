@@ -200,3 +200,37 @@ describe("BOM helpers", () => {
     expect(typeof loadBom()).toBe("object");
   });
 });
+
+describe("replacement and spec labels", () => {
+  it("never shows an unclear answer as a direct replacement", async () => {
+    const { normalizeReplacementClass } = await import("@/lib/insight");
+    expect(normalizeReplacementClass("Direct replacement")).toBe("direct");
+    expect(normalizeReplacementClass("Requires circuit modification")).toBe("modification");
+    expect(normalizeReplacementClass("Not recommended")).toBe("not_recommended");
+    expect(normalizeReplacementClass("not a direct replacement")).toBe("not_recommended");
+    expect(normalizeReplacementClass("")).toBe("conditional");
+    expect(normalizeReplacementClass("probably fine")).toBe("conditional");
+  });
+
+  it("treats a spec as unverified unless it is marked or typical", async () => {
+    const { parseComponentDetails } = await import("@/lib/insight");
+    const details = parseComponentDetails(
+      JSON.stringify({
+        function: "Switches the relay coil",
+        specs: [
+          { label: "Vceo", value: "25 V", source: "marked" },
+          { label: "Ic", value: "500 mA", source: "typical" },
+          { label: "hFE", value: "120", source: "datasheet says so" },
+          { label: "Pd", value: "625 mW" },
+        ],
+      }),
+    );
+    expect(details?.specs.map((s) => s.source)).toEqual([
+      "marked",
+      "typical",
+      "unknown",
+      "unknown",
+    ]);
+    expect(details?.manufacturer).toBe("");
+  });
+});

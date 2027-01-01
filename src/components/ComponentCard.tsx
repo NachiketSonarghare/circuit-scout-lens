@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { CATEGORY_BADGE } from "./category";
+import { ReplacementCheck, SpecSheet, type InsightContext } from "./ComponentInsight";
 
 const CONFIDENCE_BADGE: Record<Confidence, { label: string; className: string }> = {
   high: {
@@ -31,11 +32,14 @@ const CONFIDENCE_BADGE: Record<Confidence, { label: string; className: string }>
 
 export function ComponentCard({
   component,
+  context,
   inBom,
   onToggleBom,
   onClose,
 }: {
   component: CircuitComponent;
+  /** The board this part sits on, sent along when the AI is asked about the part. */
+  context: InsightContext;
   inBom: boolean;
   onToggleBom: () => void;
   onClose: () => void;
@@ -98,9 +102,15 @@ export function ComponentCard({
           <TabsTrigger value="details" className="flex-1">
             Details
           </TabsTrigger>
+          <TabsTrigger value="specs" className="flex-1">
+            Specs
+          </TabsTrigger>
+          <TabsTrigger value="replace" className="flex-1">
+            Replace
+          </TabsTrigger>
           <TabsTrigger value="wiring" className="flex-1">
-            <Cable aria-hidden />
-            Breadboard guide
+            <Cable aria-hidden className="hidden sm:block lg:hidden" />
+            Wiring
           </TabsTrigger>
         </TabsList>
 
@@ -192,6 +202,14 @@ export function ComponentCard({
               </a>
             </Button>
           </section>
+        </TabsContent>
+
+        <TabsContent value="specs" className="mt-4">
+          <SpecSheet component={component} context={context} />
+        </TabsContent>
+
+        <TabsContent value="replace" className="mt-4">
+          <ReplacementCheck component={component} context={context} />
         </TabsContent>
 
         <TabsContent value="wiring" className="mt-4">

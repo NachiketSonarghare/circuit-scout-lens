@@ -55,11 +55,11 @@ export type GeminiText =
   { ok: true; text: string } | { ok: false; code: ScanFailureCode; message: string };
 
 /**
- * The one place that reads GEMINI_API_KEY and talks to Gemini: sends a photo
- * plus a prompt and returns the model's raw text reply.
+ * The one place that reads GEMINI_API_KEY and talks to Gemini: sends a prompt,
+ * with the board photo when there is one, and returns the model's raw text reply.
  */
 export async function askGemini(
-  image: { imageBase64: string; mimeType: string },
+  image: { imageBase64: string; mimeType: string } | null,
   prompt: string,
   temperature = 0.2,
 ): Promise<GeminiText> {
@@ -93,7 +93,9 @@ export async function askGemini(
             {
               role: "user",
               parts: [
-                { inlineData: { mimeType: image.mimeType, data: image.imageBase64 } },
+                ...(image
+                  ? [{ inlineData: { mimeType: image.mimeType, data: image.imageBase64 } }]
+                  : []),
                 { text: prompt },
               ],
             },
