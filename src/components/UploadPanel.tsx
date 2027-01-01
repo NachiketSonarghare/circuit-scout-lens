@@ -7,27 +7,36 @@ interface Props {
   busy: boolean;
   error: string | null;
   onFile: (file: File) => void;
+  onFiles?: (files: File[]) => void;
   onSample: () => void;
 }
 
 const ACCEPT = "image/jpeg,image/png,image/webp";
 
-export function UploadPanel({ busy, error, onFile, onSample }: Props) {
+export function UploadPanel({ busy, error, onFile, onFiles, onSample }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
 
+  function dispatchFiles(fileList: FileList | null) {
+    if (!fileList || fileList.length === 0) return;
+    const files = Array.from(fileList);
+    if (files.length > 1 && onFiles) {
+      onFiles(files);
+    } else if (files[0]) {
+      onFile(files[0]);
+    }
+  }
+
   function handleChange(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+    dispatchFiles(e.target.files);
     e.target.value = "";
-    if (file) onFile(file);
   }
 
   function handleDrop(e: DragEvent<HTMLDivElement>) {
     e.preventDefault();
     setDragging(false);
-    const file = e.dataTransfer.files[0];
-    if (file) onFile(file);
+    dispatchFiles(e.dataTransfer.files);
   }
 
   return (
@@ -73,9 +82,10 @@ export function UploadPanel({ busy, error, onFile, onSample }: Props) {
           ref={fileRef}
           type="file"
           accept={ACCEPT}
+          multiple
           onChange={handleChange}
           className="sr-only"
-          aria-label="Choose a board photo"
+          aria-label="Choose board photo or multiple views"
           tabIndex={-1}
         />
         <input

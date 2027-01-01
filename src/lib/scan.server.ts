@@ -15,6 +15,7 @@ Ignore microscopic SMD resistors and capacitors that cannot be identified visual
 Return ONLY valid JSON (no markdown, no commentary) matching exactly this shape:
 {
   "board_summary": "short description of the PCB/circuit",
+  "circuit_type": "short circuit category (e.g. Relay Driver Module, Linear Power Supply, Microcontroller Dev Board, Motor Driver)",
   "components": [
     {
       "id": 1,
@@ -54,12 +55,14 @@ interface GeminiReply {
 export type GeminiText =
   { ok: true; text: string } | { ok: false; code: ScanFailureCode; message: string };
 
+export type MediaAttachment = { imageBase64: string; mimeType: string };
+
 /**
  * The one place that reads GEMINI_API_KEY and talks to Gemini: sends a prompt,
- * with the board photo when there is one, and returns the model's raw text reply.
+ * with zero or more media attachments (photos or PDFs), and returns the model's raw text reply.
  */
-export async function askGemini(
-  image: { imageBase64: string; mimeType: string } | null,
+export async function askGeminiMulti(
+  attachments: MediaAttachment[],
   prompt: string,
   temperature = 0.2,
 ): Promise<GeminiText> {
@@ -93,9 +96,9 @@ export async function askGemini(
             {
               role: "user",
               parts: [
-                ...(image
-                  ? [{ inlineData: { mimeType: image.mimeType, data: image.imageBase64 } }]
-                  : []),
+                ...attachments.map((a) => ({
+                  inlineData: { mimeType: a.mimeType, data: a.imageBase64 },
+                })),
                 { text: prompt },
               ],
             },
@@ -149,6 +152,14 @@ export async function askGemini(
   return { ok: true, text };
 }
 
+export async function askGemini(
+  image: MediaAttachment | null,
+  prompt: string,
+  temperature = 0.2,
+): Promise<GeminiText> {
+  return askGeminiMulti(image ? [image] : [], prompt, temperature);
+}
+
 export async function analyzeBoard(input: {
   imageBase64: string;
   mimeType: string;
@@ -158,6 +169,45 @@ export async function analyzeBoard(input: {
   const result = parseScanResult(reply.text);
   if (!result) {
     console.error("Gemini returned unparseable JSON", reply.text.slice(0, 500));
+    return fail(
+      "bad_json",
+      "The AI reply wasn't in the expected format. Scanning again usually fixes this.",
+    );
+  }
+  return { ok: true, result };
+}
+
+export async function analyzeAdditionalRegion(input: {
+  imageBase64: string;
+  mimeType: string;
+  existing: { id: number; name: string; reference?: string | undefined; x: number; y: number }[];
+  regionHint?: string | undefined;
+}): Promise<ScanResponse> {
+  const already = input.existing
+    .map(
+      (c) =>
+        `#${c.id} ${c.reference ? `${c.reference} ` : ""}${c.name} at (${c.x.toFixed(1)}%, ${c.y.toFixed(1)}%)`,
+    )
+    .join("; ");
+  const nextId = input.existing.reduce((m, c) => Math.max(m, c.id), 0) + 1;
+
+  const extraPrompt = `${PROMPT}
+
+IMPORTANT ADDENDUM:
+The following components were ALREADY identified on this board — DO NOT repeat or re-pin them:
+${already || "None"}
+
+${input.regionHint ? `Focus especially on this region or area: "${input.regionHint}".` : "Scan the remaining unpinned areas of the board."}
+Identify up to 10 ADDITIONAL clearly recognisable components not listed above. If no additional recognisable components remain, return an empty components array.`;
+
+  const reply = await askGemini(
+    { imageBase64: input.imageBase64, mimeType: input.mimeType },
+    extraPrompt,
+  );
+  if (!reply.ok) return reply;
+  const result = parseScanResult(reply.text, nextId);
+  if (!result) {
+    console.error("Gemini returned unparseable JSON for extra region", reply.text.slice(0, 500));
     return fail(
       "bad_json",
       "The AI reply wasn't in the expected format. Scanning again usually fixes this.",

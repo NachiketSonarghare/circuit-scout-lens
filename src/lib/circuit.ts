@@ -35,6 +35,7 @@ export interface CircuitComponent {
 
 export interface ScanResult {
   board_summary: string;
+  circuit_type?: string;
   components: CircuitComponent[];
 }
 
@@ -67,6 +68,7 @@ function normalizeConfidence(label: string, pct: number): Confidence | null {
 
 const rawResultSchema = z.object({
   board_summary: z.string().catch(""),
+  circuit_type: z.string().catch(""),
   components: z.array(z.unknown()),
 });
 
@@ -113,7 +115,7 @@ export function extractJson(raw: string): unknown {
  * or position, keeps at most MAX_COMPONENTS, clamps coordinates to 0–100 and
  * renumbers ids from 1.
  */
-export function parseScanResult(raw: string): ScanResult | null {
+export function parseScanResult(raw: string, startId = 1): ScanResult | null {
   const parsed = rawResultSchema.safeParse(extractJson(raw));
   if (!parsed.success) return null;
 
@@ -126,7 +128,7 @@ export function parseScanResult(raw: string): ScanResult | null {
     const confidence = normalizeConfidence(d.confidence, d.confidence_pct);
     const pct = clampPct(d.confidence_pct);
     components.push({
-      id: components.length + 1,
+      id: startId + components.length,
       name: d.name,
       category: normalizeCategory(d.category),
       estimated_rating: d.estimated_rating.trim() || "Not visible",
@@ -148,7 +150,12 @@ export function parseScanResult(raw: string): ScanResult | null {
       y: clampPercent(d.y),
     });
   }
-  return { board_summary: parsed.data.board_summary.trim(), components };
+  const circuitType = parsed.data.circuit_type.trim();
+  return {
+    board_summary: parsed.data.board_summary.trim(),
+    ...(circuitType ? { circuit_type: circuitType } : {}),
+    components,
+  };
 }
 
 export interface ShoppingLink {
@@ -209,6 +216,7 @@ export const SAMPLE_BOARD = {
 export const SAMPLE_RESULT: ScanResult = {
   board_summary:
     "Single-channel 5 V relay module: an opto-isolated logic input drives an NPN transistor that switches the relay coil, letting a microcontroller control mains or high-current loads.",
+  circuit_type: "Opto-Isolated 5 V Relay Driver Module",
   components: [
     {
       id: 1,

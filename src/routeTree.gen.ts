@@ -10,33 +10,115 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as BomRouteImport } from './routes/bom'
+import { Route as DatasheetRouteImport } from './routes/datasheet'
+import { Route as LearnRouteImport } from './routes/learn'
+import { Route as LibraryRouteImport } from './routes/library'
+import { Route as ProjectsRouteImport } from './routes/projects'
+import { Route as SchematicRouteImport } from './routes/schematic'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BomRoute = BomRouteImport.update({
+  id: '/bom',
+  path: '/bom',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DatasheetRoute = DatasheetRouteImport.update({
+  id: '/datasheet',
+  path: '/datasheet',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LearnRoute = LearnRouteImport.update({
+  id: '/learn',
+  path: '/learn',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LibraryRoute = LibraryRouteImport.update({
+  id: '/library',
+  path: '/library',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProjectsRoute = ProjectsRouteImport.update({
+  id: '/projects',
+  path: '/projects',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SchematicRoute = SchematicRouteImport.update({
+  id: '/schematic',
+  path: '/schematic',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/bom': typeof BomRoute
+  '/datasheet': typeof DatasheetRoute
+  '/learn': typeof LearnRoute
+  '/library': typeof LibraryRoute
+  '/projects': typeof ProjectsRoute
+  '/schematic': typeof SchematicRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/bom': typeof BomRoute
+  '/datasheet': typeof DatasheetRoute
+  '/learn': typeof LearnRoute
+  '/library': typeof LibraryRoute
+  '/projects': typeof ProjectsRoute
+  '/schematic': typeof SchematicRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/bom': typeof BomRoute
+  '/datasheet': typeof DatasheetRoute
+  '/learn': typeof LearnRoute
+  '/library': typeof LibraryRoute
+  '/projects': typeof ProjectsRoute
+  '/schematic': typeof SchematicRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/bom'
+    | '/datasheet'
+    | '/learn'
+    | '/library'
+    | '/projects'
+    | '/schematic'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/bom'
+    | '/datasheet'
+    | '/learn'
+    | '/library'
+    | '/projects'
+    | '/schematic'
+  id:
+    | '__root__'
+    | '/'
+    | '/bom'
+    | '/datasheet'
+    | '/learn'
+    | '/library'
+    | '/projects'
+    | '/schematic'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  BomRoute: typeof BomRoute
+  DatasheetRoute: typeof DatasheetRoute
+  LearnRoute: typeof LearnRoute
+  LibraryRoute: typeof LibraryRoute
+  ProjectsRoute: typeof ProjectsRoute
+  SchematicRoute: typeof SchematicRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +130,59 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/bom': {
+      id: '/bom'
+      path: '/bom'
+      fullPath: '/bom'
+      preLoaderRoute: typeof BomRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/datasheet': {
+      id: '/datasheet'
+      path: '/datasheet'
+      fullPath: '/datasheet'
+      preLoaderRoute: typeof DatasheetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/learn': {
+      id: '/learn'
+      path: '/learn'
+      fullPath: '/learn'
+      preLoaderRoute: typeof LearnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/library': {
+      id: '/library'
+      path: '/library'
+      fullPath: '/library'
+      preLoaderRoute: typeof LibraryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/projects': {
+      id: '/projects'
+      path: '/projects'
+      fullPath: '/projects'
+      preLoaderRoute: typeof ProjectsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/schematic': {
+      id: '/schematic'
+      path: '/schematic'
+      fullPath: '/schematic'
+      preLoaderRoute: typeof SchematicRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BomRoute: BomRoute,
+  DatasheetRoute: DatasheetRoute,
+  LearnRoute: LearnRoute,
+  LibraryRoute: LibraryRoute,
+  ProjectsRoute: ProjectsRoute,
+  SchematicRoute: SchematicRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
