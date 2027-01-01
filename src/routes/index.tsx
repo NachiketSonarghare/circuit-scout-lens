@@ -31,6 +31,7 @@ import {
   type CircuitComponent,
 } from "@/lib/circuit";
 import { addToBom, bomKey, loadBom, saveBom, totalQuantity, type BomItem } from "@/lib/bom";
+import { loadBomFromServer, syncBomToServer } from "@/lib/bom.server";
 import { prepareImage, validateImageFile } from "@/lib/image";
 import { scanBoard } from "@/lib/scan.functions";
 import { cn } from "@/lib/utils";
@@ -83,14 +84,29 @@ function Index() {
   const [bom, setBom] = useState<BomItem[]>([]);
   const [bomOpen, setBomOpen] = useState(false);
   const scanToken = useRef(0);
+  const bomLoaded = useRef(false);
   const detailRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setBom(loadBom());
+    let cancelled = false;
+    // Show the local copy instantly, then prefer the server's saved list when reachable.
+    const local = loadBom();
+    if (local.length > 0) setBom(local);
+    loadBomFromServer().then((server) => {
+      if (!cancelled && server && (server.length > 0 || local.length === 0)) setBom(server);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
     saveBom(bom);
+    if (bomLoaded.current) {
+      void syncBomToServer(bom);
+    } else {
+      bomLoaded.current = true;
+    }
   }, [bom]);
 
   const bomCount = useMemo(() => totalQuantity(bom), [bom]);
