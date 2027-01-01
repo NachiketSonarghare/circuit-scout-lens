@@ -18,7 +18,6 @@ export interface CircuitComponent {
   estimated_rating: string;
   confidence?: Confidence;
   confidence_pct?: number;
-  role: string;
   /** Pin names/positions when identifiable, e.g. "E-B-C (flat side facing you)". */
   pinout?: string;
   role: string;

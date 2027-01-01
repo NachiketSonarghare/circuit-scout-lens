@@ -33,7 +33,6 @@ import {
   type CircuitComponent,
 } from "@/lib/circuit";
 import { addToBom, bomKey, loadBom, saveBom, totalQuantity, type BomItem } from "@/lib/bom";
-import { loadBomFromServer, syncBomToServer } from "@/lib/bom.server";
 import { prepareImage, validateImageFile } from "@/lib/image";
 import { scanBoard } from "@/lib/scan.functions";
 import { cn } from "@/lib/utils";
@@ -85,32 +84,22 @@ function Index() {
   const [editor, setEditor] = useState<Editor | null>(null);
   const [bom, setBom] = useState<BomItem[]>([]);
   const [bomOpen, setBomOpen] = useState(false);
+  const [bomLoaded, setBomLoaded] = useState(false);
   const scanToken = useRef(0);
-  const bomLoaded = useRef(false);
   const detailRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    // Show the local copy instantly, then prefer the server's saved list when reachable.
-    const local = loadBom();
-    if (local.length > 0) setBom(local);
-    loadBomFromServer().then((server) => {
-      if (!cancelled && server && (server.length > 0 || local.length === 0)) setBom(server);
-    });
-    return () => {
-      cancelled = true;
-    };
+    // The parts list is kept on this device.
+    setBom(loadBom());
+    setBomLoaded(true);
   }, []);
 
   useEffect(() => {
-    saveBom(bom);
-    if (bomLoaded.current) {
-      void syncBomToServer(bom);
-    } else {
-      bomLoaded.current = true;
-    }
-  }, [bom]);
+    // Never overwrite the saved list with the empty one shown before it has loaded.
+    if (bomLoaded) saveBom(bom);
+  }, [bom, bomLoaded]);
 
+  const selected = components.find((c) => c.id === selectedId) ?? null;
   const bomCount = useMemo(() => totalQuantity(bom), [bom]);
   const selectedInBom = selected ? bom.some((i) => i.key === bomKey(selected)) : false;
 
@@ -134,7 +123,6 @@ function Index() {
 
   const scanning = status === "scanning";
   const visible = filter === "All" ? components : components.filter((c) => c.category === filter);
-  const selected = components.find((c) => c.id === selectedId) ?? null;
   const editing = editor?.kind === "edit" ? components.find((c) => c.id === editor.id) : undefined;
 
   function setFilter(next: CategoryFilter) {
@@ -572,16 +560,18 @@ function Index() {
             {components.length > 0 && !scanning && (
               <div className="grid gap-6 lg:col-start-1 lg:grid-cols-2">
                 <ExplainCircuitPanel
-                  imageBase64={board.base64 ?? undefined}
-                  mimeType={board.mimeType}
+                  {...(board.base64 && board.mimeType
+                    ? { imageBase64: board.base64, mimeType: board.mimeType }
+                    : {})}
                   boardSummary={
                     summary || components.map((c) => c.name).join(", ") || "uploaded circuit board"
                   }
                   enabled={Boolean(board.base64)}
                 />
                 <CircuitDoctorPanel
-                  imageBase64={board.base64 ?? undefined}
-                  mimeType={board.mimeType}
+                  {...(board.base64 && board.mimeType
+                    ? { imageBase64: board.base64, mimeType: board.mimeType }
+                    : {})}
                   boardSummary={
                     summary || components.map((c) => c.name).join(", ") || "uploaded circuit board"
                   }

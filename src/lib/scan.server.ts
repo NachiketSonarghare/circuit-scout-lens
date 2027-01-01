@@ -51,18 +51,33 @@ interface GeminiReply {
   promptFeedback?: { blockReason?: string };
 }
 
-export async function analyzeBoard(input: {
-  imageBase64: string;
-  mimeType: string;
-}): Promise<ScanResponse> {
+export type GeminiText =
+  { ok: true; text: string } | { ok: false; code: ScanFailureCode; message: string };
+
+/**
+ * The one place that reads GEMINI_API_KEY and talks to Gemini: sends a photo
+ * plus a prompt and returns the model's raw text reply.
+ */
+export async function askGemini(
+  image: { imageBase64: string; mimeType: string },
+  prompt: string,
+  temperature = 0.2,
+): Promise<GeminiText> {
   const apiKey = process.env["GEMINI_API_KEY"];
   if (!apiKey) {
-    return fail(
-      "no_key",
-      "A Gemini API key hasn't been added, so photos can't be analysed yet. You can still explore the sample board or tag parts yourself.",
-    );
+    return {
+      ok: false,
+      code: "no_key",
+      message:
+        "A Gemini API key hasn't been added, so photos can't be analysed yet. You can still explore the sample board or tag parts yourself.",
+    };
   }
   const model = process.env["GEMINI_MODEL"] || DEFAULT_MODEL;
+  const failed = (code: ScanFailureCode, message: string): GeminiText => ({
+    ok: false,
+    code,
+    message,
+  });
 
   let res: Response;
   try {
@@ -71,58 +86,76 @@ export async function analyzeBoard(input: {
       {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        // Gemini can hang for minutes when overloaded; give up so the user can retry.
+        signal: AbortSignal.timeout(45_000),
         body: JSON.stringify({
           contents: [
             {
               role: "user",
               parts: [
-                { inlineData: { mimeType: input.mimeType, data: input.imageBase64 } },
-                { text: PROMPT },
+                { inlineData: { mimeType: image.mimeType, data: image.imageBase64 } },
+                { text: prompt },
               ],
             },
           ],
-          generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
+          generationConfig: { responseMimeType: "application/json", temperature },
         }),
       },
     );
   } catch (err) {
     console.error("Gemini request failed", err);
-    return fail("network", "Couldn't reach the AI service. Check your connection and try again.");
+    if (err instanceof Error && err.name === "TimeoutError") {
+      return failed(
+        "rate_limited",
+        "The AI service is taking too long to answer right now. Wait a minute and try again.",
+      );
+    }
+    return failed("network", "Couldn't reach the AI service. Check your connection and try again.");
   }
 
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
     console.error("Gemini error", res.status, detail.slice(0, 500));
-    if (res.status === 429) {
-      return fail(
+    if (res.status === 429 || res.status === 503) {
+      return failed(
         "rate_limited",
         "The AI service is busy or over its quota. Wait a minute and try again.",
       );
     }
     if (res.status === 401 || res.status === 403 || /API key not valid/i.test(detail)) {
-      return fail(
+      return failed(
         "bad_key",
         "The Gemini API key was rejected. Check that the key is correct and active.",
       );
     }
-    return fail("api_error", "The AI service returned an error. Please try again.");
+    return failed("api_error", "The AI service returned an error. Please try again.");
   }
 
   let reply: GeminiReply;
   try {
     reply = (await res.json()) as GeminiReply;
   } catch {
-    return fail("bad_json", "The AI reply couldn't be read. Please try again.");
+    return failed("bad_json", "The AI reply couldn't be read. Please try again.");
   }
 
   if (reply.promptFeedback?.blockReason) {
-    return fail("blocked", "The AI declined to analyse this photo. Try a different picture.");
+    return failed("blocked", "The AI declined to analyse this photo. Try a different picture.");
   }
 
   const text = (reply.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("");
-  const result = parseScanResult(text);
+  if (!text) return failed("api_error", "The AI returned an empty reply. Please try again.");
+  return { ok: true, text };
+}
+
+export async function analyzeBoard(input: {
+  imageBase64: string;
+  mimeType: string;
+}): Promise<ScanResponse> {
+  const reply = await askGemini(input, PROMPT);
+  if (!reply.ok) return reply;
+  const result = parseScanResult(reply.text);
   if (!result) {
-    console.error("Gemini returned unparseable JSON", text.slice(0, 500));
+    console.error("Gemini returned unparseable JSON", reply.text.slice(0, 500));
     return fail(
       "bad_json",
       "The AI reply wasn't in the expected format. Scanning again usually fixes this.",
