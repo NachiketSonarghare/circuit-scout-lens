@@ -15,7 +15,9 @@ import {
 } from "lucide-react";
 import { BoardCanvas, type Board } from "@/components/BoardCanvas";
 import { BomDrawer } from "@/components/BomDrawer";
+import { CircuitDoctorPanel } from "@/components/CircuitDoctorPanel";
 import { ComponentCard } from "@/components/ComponentCard";
+import { ExplainCircuitPanel } from "@/components/ExplainCircuitPanel";
 import { PinEditorDialog, type PinDraft } from "@/components/PinEditorDialog";
 import { UploadPanel } from "@/components/UploadPanel";
 import { Button } from "@/components/ui/button";
@@ -544,7 +546,14 @@ function Index() {
                         <span className="flex size-6 items-center justify-center rounded-full bg-primary font-mono text-xs font-semibold text-primary-foreground">
                           {c.id}
                         </span>
-                        <span className="truncate">{c.name}</span>
+                        <span className="truncate">
+                          {c.reference && (
+                            <span className="font-mono text-xs text-muted-foreground">
+                              {c.reference}{" "}
+                            </span>
+                          )}
+                          {c.name}
+                        </span>
                       </button>
                     </li>
                   ))}
@@ -559,6 +568,33 @@ function Index() {
                 </p>
               )}
             </section>
+
+            {components.length > 0 && !scanning && (
+              <div className="grid gap-6 lg:col-start-1 lg:grid-cols-2">
+                <ExplainCircuitPanel
+                  imageBase64={board.base64 ?? undefined}
+                  mimeType={board.mimeType}
+                  boardSummary={
+                    summary || components.map((c) => c.name).join(", ") || "uploaded circuit board"
+                  }
+                  enabled={Boolean(board.base64)}
+                />
+                <CircuitDoctorPanel
+                  imageBase64={board.base64 ?? undefined}
+                  mimeType={board.mimeType}
+                  boardSummary={
+                    summary || components.map((c) => c.name).join(", ") || "uploaded circuit board"
+                  }
+                  components={components.map((c) => ({
+                    name: c.name,
+                    ...(c.reference ? { reference: c.reference } : {}),
+                    category: c.category,
+                    estimated_rating: c.estimated_rating,
+                  }))}
+                  enabled={Boolean(board.base64)}
+                />
+              </div>
+            )}
           </div>
         )}
 

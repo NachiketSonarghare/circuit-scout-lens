@@ -52,7 +52,14 @@ export function ComponentCard({
           {component.id}
         </span>
         <div className="min-w-0">
-          <h2 className="font-display text-lg leading-snug font-semibold">{component.name}</h2>
+          <h2 className="font-display text-lg leading-snug font-semibold">
+            {component.reference && (
+              <span className="mr-1.5 rounded bg-accent px-1.5 py-0.5 font-mono text-xs font-semibold text-accent-foreground align-middle">
+                {component.reference}
+              </span>
+            )}
+            {component.name}
+          </h2>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             <span
               className={cn(
@@ -117,6 +124,14 @@ export function ComponentCard({
                 What it does
               </dt>
               <dd className="mt-1 leading-relaxed">{component.role}</dd>
+            </div>
+            <div>
+              <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                Pin configuration
+              </dt>
+              <dd className="mt-1 font-mono text-[0.8125rem] leading-relaxed">
+                {component.pinout || "Not identifiable from the photo — check the datasheet."}
+              </dd>
             </div>
           </dl>
 

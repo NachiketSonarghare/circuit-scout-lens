@@ -63,6 +63,20 @@ describe("parseScanResult", () => {
     expect(guide).toEqual(["Step one", "Step two", "3", "4", "5", "6"]);
   });
 
+  it("keeps reference designators and pinout text when present", () => {
+    const raw = JSON.stringify({
+      board_summary: "B",
+      components: [
+        part({ reference: "  R7 ", pinout: "E-B-C" }),
+        part({ reference: "   ", pinout: "" }),
+      ],
+    });
+    const result = parseScanResult(raw);
+    expect(result?.components[0]).toMatchObject({ reference: "R7", pinout: "E-B-C" });
+    expect(result?.components[1]).not.toHaveProperty("reference");
+    expect(result?.components[1]).not.toHaveProperty("pinout");
+  });
+
   it("accepts a valid reply with zero components", () => {
     expect(parseScanResult('{"board_summary":"A cat","components":[]}')).toEqual({
       board_summary: "A cat",

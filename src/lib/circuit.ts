@@ -12,11 +12,15 @@ export const MAX_COMPONENTS = 10;
 export interface CircuitComponent {
   id: number;
   name: string;
+  /** Designator printed on the board, e.g. "R1" — absent when not visible. */
+  reference?: string;
   category: Category;
   estimated_rating: string;
-  /** How sure the vision model was about this part's identity and rating. */
   confidence?: Confidence;
   confidence_pct?: number;
+  role: string;
+  /** Pin names/positions when identifiable, e.g. "E-B-C (flat side facing you)". */
+  pinout?: string;
   role: string;
   polarity_or_pinout_warning: string;
   /** Numbered steps for wiring the part on a breadboard. */
@@ -73,6 +77,8 @@ const rawComponentSchema = z.object({
   estimated_rating: z.string().catch(""),
   confidence: z.string().catch(""),
   confidence_pct: z.coerce.number().catch(0),
+  reference: z.string().catch(""),
+  pinout: z.string().catch(""),
   role: z.string().catch(""),
   polarity_or_pinout_warning: z.string().catch(""),
   breadboard_guide: z.array(z.string()).catch([]),
@@ -82,7 +88,7 @@ const rawComponentSchema = z.object({
   y: z.coerce.number(),
 });
 
-function extractJson(raw: string): unknown {
+export function extractJson(raw: string): unknown {
   const text = raw
     .trim()
     .replace(/^```(?:json)?\s*/i, "")
@@ -125,9 +131,11 @@ export function parseScanResult(raw: string): ScanResult | null {
       name: d.name,
       category: normalizeCategory(d.category),
       estimated_rating: d.estimated_rating.trim() || "Not visible",
+      ...(d.reference.trim() ? { reference: d.reference.trim() } : {}),
       ...(confidence ? { confidence } : {}),
       ...(confidence && pct > 0 ? { confidence_pct: pct } : {}),
       role: d.role.trim() || "No description available.",
+      ...(d.pinout.trim() ? { pinout: d.pinout.trim() } : {}),
       polarity_or_pinout_warning:
         d.polarity_or_pinout_warning.trim() ||
         "Check the datasheet for pinout and polarity before wiring this part.",
@@ -206,6 +214,7 @@ export const SAMPLE_RESULT: ScanResult = {
     {
       id: 1,
       name: "5V SPDT Relay (SRD-05VDC-SL-C)",
+      reference: "K1",
       category: "Power",
       estimated_rating: "Coil 5 V DC (~70 mA) · Contacts 10 A 250 V AC / 10 A 30 V DC",
       confidence: "high",
@@ -218,6 +227,8 @@ export const SAMPLE_RESULT: ScanResult = {
         "Coil pin 1 → +5 V rail, coil pin 2 → collector of the driver transistor. COM and the two contact pins go to the load side, off the breadboard.",
         "Keep the flyback diode directly across the two coil pins on adjacent rows — cathode (band) to +5 V.",
       ],
+      pinout:
+        "5 pins: two coil pins (1, 2) plus COM, NO and NC contact pins; the contact pins are the wider-spaced trio.",
       substitutes: [
         "JQC-3FF-S-Z 5V relay",
         "HK4100F 5V relay (3 A)",
@@ -230,6 +241,7 @@ export const SAMPLE_RESULT: ScanResult = {
     {
       id: 2,
       name: "3-Pin Screw Terminal Block",
+      reference: "J1",
       category: "Connector",
       estimated_rating: "5.08 mm pitch · typically 10 A, 300 V",
       confidence: "high",
@@ -241,6 +253,7 @@ export const SAMPLE_RESULT: ScanResult = {
         "Terminal blocks are usually mounted off-breadboard: bolt the load wires into NO, COM and NC, then route the COM/NO leads to the breadboard as jumpers.",
         "Never route mains-voltage wiring across a solderless breadboard — only the low-voltage control side belongs there.",
       ],
+      pinout: "Screw 1 = NO, screw 2 = COM, screw 3 = NC (check the silkscreen on your module).",
       substitutes: [
         "KF301-3P terminal block",
         "Pluggable 5.08 mm terminal",
@@ -253,6 +266,7 @@ export const SAMPLE_RESULT: ScanResult = {
     {
       id: 3,
       name: "Flyback Diode (1N4007)",
+      reference: "D1",
       category: "Passive",
       estimated_rating: "1 A, 1000 V PIV",
       confidence: "medium",
@@ -264,6 +278,8 @@ export const SAMPLE_RESULT: ScanResult = {
         "Span the breadboard's centre channel so the two legs can't touch: banded end (cathode) in the +5 V side of the coil's row, other leg in the transistor-collector row.",
         "Keep the loop as short as possible — the diode works only when it's directly across the coil.",
       ],
+      pinout:
+        "2 leads: cathode (silver band) to the +5 V side of the coil, anode to the collector side.",
       substitutes: ["1N4001–1N4006", "1N4148 (small relays only)", "1N5819 Schottky"],
       search_query: "1N4007 diode",
       x: 63.1,
@@ -272,6 +288,7 @@ export const SAMPLE_RESULT: ScanResult = {
     {
       id: 4,
       name: "NPN Driver Transistor (S8050)",
+      reference: "Q1",
       category: "Active",
       estimated_rating: "25 V, 500 mA (TO-92)",
       confidence: "medium",
@@ -284,6 +301,8 @@ export const SAMPLE_RESULT: ScanResult = {
         "Emitter → GND rail. Collector → relay coil pin 2. Base → one end of the 1 kΩ base resistor.",
         "Other end of the base resistor → the optocoupler's output transistor collector.",
       ],
+      pinout:
+        "TO-92, flat side facing you: E–B–C (S8050). BC547 is C–B–E — check before substituting.",
       substitutes: ["BC547", "2N2222A", "2N3904", "SS8050"],
       search_query: "S8050 NPN transistor TO-92",
       x: 62.5,
@@ -292,6 +311,7 @@ export const SAMPLE_RESULT: ScanResult = {
     {
       id: 5,
       name: "Optocoupler (PC817)",
+      reference: "U1",
       category: "Active",
       estimated_rating: "Isolation 5 kV · LED 1.2 V, 20 mA typ.",
       confidence: "high",
@@ -304,6 +324,7 @@ export const SAMPLE_RESULT: ScanResult = {
         "Input: control signal → series resistor → pin 1 (anode); pin 2 (cathode) → MCU GND rail. Common ground with the input side only.",
         "Output: pin 4 (collector) → base resistor → transistor base; pin 3 (emitter) → GND rail of the relay side. The two sides must share no other connection.",
       ],
+      pinout: "DIP-4: pin 1 dot = anode, pin 2 = cathode, pin 4 = collector, pin 3 = emitter.",
       substitutes: ["EL817", "LTV-817", "4N35 (6-pin, different pinout)"],
       search_query: "PC817 optocoupler DIP-4",
       x: 62.5,
@@ -312,6 +333,7 @@ export const SAMPLE_RESULT: ScanResult = {
     {
       id: 6,
       name: "Base Resistor (1 kΩ)",
+      reference: "R1",
       category: "Passive",
       estimated_rating: "1 kΩ ±5 %, 1/4 W (brown-black-red-gold)",
       confidence: "medium",
@@ -323,6 +345,7 @@ export const SAMPLE_RESULT: ScanResult = {
         "Resistors have no polarity — either end works. Span it across the centre channel between the optocoupler's pin 4 row and the transistor's base row.",
         "Colour bands read brown-black-red-gold = 1 kΩ ±5 %. Verify with a DMM if unsure.",
       ],
+      pinout: "2 leads, no polarity — either orientation works.",
       substitutes: ["820 Ω – 2.2 kΩ, 1/4 W", "Two 2.2 kΩ in parallel"],
       search_query: "1k ohm resistor 1/4W",
       x: 75.6,
@@ -331,6 +354,7 @@ export const SAMPLE_RESULT: ScanResult = {
     {
       id: 7,
       name: "Power LED (Red)",
+      reference: "LED1",
       category: "Passive",
       estimated_rating: "~2.0 V, 10–20 mA",
       confidence: "high",
@@ -342,6 +366,7 @@ export const SAMPLE_RESULT: ScanResult = {
         "Longer leg (anode) → +5 V rail through a 330 Ω–1 kΩ series resistor; shorter leg (cathode, flat edge) → GND rail.",
         "Span the centre channel if the resistor and LED rows would otherwise short.",
       ],
+      pinout: "Longer lead = anode (+), flat edge on the body = cathode (−).",
       substitutes: ["Any 3 mm or 5 mm red LED", "0805 SMD red LED"],
       search_query: "5mm red LED",
       x: 75,
@@ -350,6 +375,7 @@ export const SAMPLE_RESULT: ScanResult = {
     {
       id: 8,
       name: "Status LED (Green)",
+      reference: "LED2",
       category: "Passive",
       estimated_rating: "~2.2 V, 10–20 mA",
       confidence: "high",
@@ -361,6 +387,7 @@ export const SAMPLE_RESULT: ScanResult = {
         "Longer leg (anode) → optocoupler's output-transistor emitter row (through the LED itself); shorter leg (cathode) → GND rail.",
         "Add a 330 Ω–1 kΩ series resistor on the anode side so the status light doesn't burn out.",
       ],
+      pinout: "Longer lead = anode (+), flat edge on the body = cathode (−).",
       substitutes: ["Any 3 mm or 5 mm green LED", "0805 SMD green LED"],
       search_query: "5mm green LED",
       x: 75,
@@ -369,6 +396,7 @@ export const SAMPLE_RESULT: ScanResult = {
     {
       id: 9,
       name: "3-Pin Male Header (VCC · GND · IN)",
+      reference: "J2",
       category: "Connector",
       estimated_rating: "2.54 mm pitch · 5 V logic",
       confidence: "high",
@@ -380,6 +408,8 @@ export const SAMPLE_RESULT: ScanResult = {
         "Run three female-to-male jumpers from the header: VCC → breadboard +5 V rail, GND → GND rail, IN → a free row for the MCU control pin.",
         "Tie the breadboard GND rail to the MCU's GND — the control signal needs a common reference.",
       ],
+      pinout:
+        "Pin 1 = VCC, pin 2 = GND, pin 3 = IN (labels usually silkscreened beside the header).",
       substitutes: [
         "Jumper wires soldered directly",
         "JST-XH 3-pin connector",

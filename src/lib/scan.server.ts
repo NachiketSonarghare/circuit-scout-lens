@@ -19,11 +19,13 @@ Return ONLY valid JSON (no markdown, no commentary) matching exactly this shape:
     {
       "id": 1,
       "name": "Component name (e.g. Electrolytic Capacitor, 5V Relay, CPU Socket)",
+      "reference": "Designator printed on the board next to the part (e.g. R1, C2, Q1, D3). Empty string if not visible.",
       "category": "Active | Passive | Power | Connector",
       "estimated_rating": "Visible marking or typical rating (mark uncertain values clearly, e.g. 'approx.' or 'typical')",
       "confidence": "high | medium | low",
       "confidence_pct": 0-100,
       "role": "1-2 sentence plain-English explanation of what it does",
+      "pinout": "Pin configuration when identifiable (e.g. 'E-B-C, flat side facing you' or 'pin 1 dot = anode'). Empty string when not identifiable.",
       "polarity_or_pinout_warning": "Specific wiring/polarity/ESD caution to avoid damaging the part",
       "breadboard_guide": ["Step 1: how to place this part on a breadboard (which rails/rows, orientation)", "Step 2: where each pin/lead goes (power rail, ground rail, or a specific MCU pin)", "Step 3: any series component, jumper or value to use"],
       "substitutes": ["Common lab substitute 1", "Substitute 2"],
@@ -34,6 +36,7 @@ Return ONLY valid JSON (no markdown, no commentary) matching exactly this shape:
   ]
 }
 "category" must be exactly one of: Active, Passive, Power, Connector.
+Never invent component identities, electrical values, pin configurations or connections: if a marking is not legible, say so in "estimated_rating" and lower "confidence". Distinguish confirmed visible markings from estimates.
 "confidence" is how sure you are of the part's identity and rating: "high" when the marking is legible, "medium" when you recognised the part type but the rating is inferred, "low" when the identification is a guess.
 "confidence_pct" is the same certainty as a number (0-100).
 "breadboard_guide" has 2-4 short steps for wiring this exact part on a solderless breadboard: which rails or rows to use, the part's orientation, and where each important pin goes. Omit it for parts that do not go on a breadboard (e.g. CPU sockets, screw terminals).
