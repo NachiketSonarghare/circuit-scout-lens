@@ -234,3 +234,35 @@ describe("replacement and spec labels", () => {
     expect(details?.manufacturer).toBe("");
   });
 });
+
+describe("circuit trace", () => {
+  const reply = JSON.stringify({
+    signal_flow: "Input drives the relay.",
+    blocks: [{ name: "Output", kind: "Output stage", component_ids: [1, 2, 99], explanation: "" }],
+    connections: [
+      { from: 1, to: 2, relationship: "coil driver", evidence: "visible_trace" },
+      { from: 2, to: 1, relationship: "duplicate", evidence: "typical" },
+      { from: 2, to: 3, relationship: "base drive", evidence: "typical" },
+      { from: 3, to: 3, relationship: "self", evidence: "typical" },
+      { from: 3, to: 42, relationship: "unknown part", evidence: "visible_trace" },
+      { from: 1, to: 3, relationship: "nearby", evidence: "close together" },
+    ],
+  });
+
+  it("keeps only real pairs and never upgrades a guess to a seen trace", async () => {
+    const { parseTrace } = await import("@/lib/trace");
+    const trace = parseTrace(reply, [1, 2, 3], true);
+    expect(trace?.links.map((l) => [l.a, l.b, l.status])).toEqual([
+      [1, 2, "seen"],
+      [2, 3, "likely"],
+      [1, 3, "likely"],
+    ]);
+    expect(trace?.blocks[0]).toMatchObject({ kind: "output", component_ids: [1, 2] });
+  });
+
+  it("treats every link as only likely when there is no photo", async () => {
+    const { parseTrace } = await import("@/lib/trace");
+    const trace = parseTrace(reply, [1, 2, 3], false);
+    expect(trace?.links.every((l) => l.status === "likely")).toBe(true);
+  });
+});

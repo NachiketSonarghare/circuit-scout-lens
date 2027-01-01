@@ -1,6 +1,7 @@
 import type { MouseEvent } from "react";
 import { ScanLine } from "lucide-react";
 import type { CircuitComponent } from "@/lib/circuit";
+import type { TraceLink } from "@/lib/trace";
 import { cn } from "@/lib/utils";
 
 export interface Board {
@@ -19,6 +20,8 @@ interface Props {
   showLabels: boolean;
   editMode: boolean;
   scanning: boolean;
+  /** Traced links; the ones touching the selected part are drawn on the photo. */
+  links?: TraceLink[];
   onMarkerClick: (id: number) => void;
   onAddAt: (x: number, y: number) => void;
 }
@@ -30,10 +33,21 @@ export function BoardCanvas({
   showLabels,
   editMode,
   scanning,
+  links = [],
   onMarkerClick,
   onAddAt,
 }: Props) {
   const ratio = board.width / board.height;
+  const byId = new Map(components.map((c) => [c.id, c]));
+  const origin = selectedId === null ? undefined : byId.get(selectedId);
+  const drawn = origin
+    ? links.flatMap((l) => {
+        if (l.a !== origin.id && l.b !== origin.id) return [];
+        const other = byId.get(l.a === origin.id ? l.b : l.a);
+        return other ? [{ other, status: l.status }] : [];
+      })
+    : [];
+  const linkedIds = new Set(drawn.map((d) => d.other.id));
 
   function handleStageClick(e: MouseEvent<HTMLDivElement>) {
     if (!editMode || scanning) return;
@@ -67,6 +81,41 @@ export function BoardCanvas({
           className="absolute inset-0 h-full w-full rounded-md select-none"
         />
 
+        {!scanning && origin && drawn.length > 0 && (
+          <svg
+            aria-hidden
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute inset-0 z-[5] h-full w-full"
+          >
+            {drawn.map(({ other, status }) => (
+              <g key={other.id}>
+                <line
+                  x1={origin.x}
+                  y1={origin.y}
+                  x2={other.x}
+                  y2={other.y}
+                  vectorEffect="non-scaling-stroke"
+                  className="stroke-card"
+                  strokeWidth={5}
+                  strokeLinecap="round"
+                />
+                <line
+                  x1={origin.x}
+                  y1={origin.y}
+                  x2={other.x}
+                  y2={other.y}
+                  vectorEffect="non-scaling-stroke"
+                  className={status === "confirmed" ? "stroke-foreground" : "stroke-primary"}
+                  strokeWidth={2.5}
+                  strokeLinecap="round"
+                  {...(status === "likely" ? { strokeDasharray: "6 6" } : {})}
+                />
+              </g>
+            ))}
+          </svg>
+        )}
+
         {!scanning &&
           components.map((c) => {
             const selected = c.id === selectedId;
@@ -98,6 +147,7 @@ export function BoardCanvas({
                     selected
                       ? "scale-115 bg-foreground text-background"
                       : "bg-primary text-primary-foreground hover:scale-110",
+                    linkedIds.has(c.id) && "ring-3 ring-foreground",
                   )}
                 >
                   {!selected && (

@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { parseComponentDetails, parseReplacements } from "./insight";
 import { askGemini } from "./scan.server";
+import { parseTrace } from "./trace";
 
 const LEVELS = ["beginner", "student", "engineer"] as const;
 export type Level = (typeof LEVELS)[number];
@@ -263,6 +264,65 @@ export const compareReplacements = createServerFn({ method: "POST" })
     if (!result || result.replacements.length === 0) {
       return { ok: false as const, code: "bad_json" as const, message: BAD_FORMAT };
     }
+    return { ok: true as const, result };
+  });
+
+// --- trace the circuit -------------------------------------------------------
+
+const traceInput = z.object({
+  image: imagePart.optional(),
+  boardSummary: z.string().max(2000),
+  components: z
+    .array(
+      z.object({
+        id: z.number().int().min(1).max(999),
+        name: z.string().min(1).max(120),
+        reference: z.string().max(12).optional(),
+        category: z.string().min(1).max(20),
+      }),
+    )
+    .min(2)
+    .max(30),
+});
+
+function tracePrompt(data: z.infer<typeof traceInput>): string {
+  const parts = data.components
+    .map((c) => `${c.id}: ${c.reference ? `${c.reference} ` : ""}${c.name} (${c.category})`)
+    .join("\n");
+  return `You are an electronics engineer helping a student understand how the parts on a board relate to each other.
+${data.boardSummary ? `The board: "${data.boardSummary}".` : ""}
+Parts found on it, by id:
+${parts}
+${data.image ? "A photo of the board is attached." : "No photo is available."}
+
+Return ONLY valid JSON (no markdown, no commentary) matching exactly:
+{
+  "signal_flow": "2-3 sentences: how power and signal move through this circuit, from input to output",
+  "blocks": [
+    {"name": "e.g. Input isolation", "kind": "power | input | control | output | protection | other", "component_ids": [1, 2], "explanation": "what this block does and how its parts work together"}
+  ],
+  "connections": [
+    {"from": 1, "to": 3, "relationship": "one sentence: how these two parts interact electrically", "evidence": "visible_trace | typical"}
+  ]
+}
+Rules:
+- Use only the part ids listed above. Every part should appear in at least one block where that makes sense.
+- "evidence" is "visible_trace" ONLY when you can actually follow a copper trace or wire between the two parts in the photo. Two parts being close together is NOT evidence. Otherwise use "typical", meaning this is how such a circuit is normally wired.
+- Without a photo every connection is "typical".
+- Do not invent connections for parts whose role in the circuit is unclear; leave them out.`;
+}
+
+export const traceCircuit = createServerFn({ method: "POST" })
+  .inputValidator((d) => traceInput.parse(d))
+  .handler(async ({ data }) => {
+    const res = await askGemini(data.image ?? null, tracePrompt(data), 0.2);
+    if (!res.ok) return res;
+    const result = parseTrace(
+      res.text,
+      data.components.map((c) => c.id),
+      Boolean(data.image),
+    );
+    if (!result) return { ok: false as const, code: "bad_json" as const, message: BAD_FORMAT };
     return { ok: true as const, result };
   });
 

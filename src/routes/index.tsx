@@ -19,6 +19,7 @@ import { CircuitDoctorPanel } from "@/components/CircuitDoctorPanel";
 import { ComponentCard } from "@/components/ComponentCard";
 import { ExplainCircuitPanel } from "@/components/ExplainCircuitPanel";
 import { PinEditorDialog, type PinDraft } from "@/components/PinEditorDialog";
+import { TraceCircuitPanel } from "@/components/TraceCircuitPanel";
 import { UploadPanel } from "@/components/UploadPanel";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -33,6 +34,7 @@ import {
   type CircuitComponent,
 } from "@/lib/circuit";
 import { addToBom, bomKey, loadBom, saveBom, totalQuantity, type BomItem } from "@/lib/bom";
+import type { CircuitTrace } from "@/lib/trace";
 import { prepareImage, validateImageFile } from "@/lib/image";
 import { scanBoard } from "@/lib/scan.functions";
 import { cn } from "@/lib/utils";
@@ -84,6 +86,7 @@ function Index() {
   const [editor, setEditor] = useState<Editor | null>(null);
   const [bom, setBom] = useState<BomItem[]>([]);
   const [bomOpen, setBomOpen] = useState(false);
+  const [trace, setTrace] = useState<CircuitTrace | null>(null);
   const [bomLoaded, setBomLoaded] = useState(false);
   const scanToken = useRef(0);
   const detailRef = useRef<HTMLDivElement>(null);
@@ -141,6 +144,7 @@ function Index() {
     setEditMode(false);
     setEditor(null);
     setProblem(null);
+    setTrace(null);
   }
 
   async function runScan(target: Board) {
@@ -411,6 +415,7 @@ function Index() {
                 showLabels={showLabels}
                 editMode={editMode}
                 scanning={scanning}
+                links={trace?.links ?? []}
                 onMarkerClick={handleMarkerClick}
                 onAddAt={(x, y) => setEditor({ kind: "add", x, y })}
               />
@@ -456,7 +461,7 @@ function Index() {
 
             <div
               ref={detailRef}
-              className="scroll-mt-4 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2"
+              className="scroll-mt-4 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-4"
             >
               {selected ? (
                 <ComponentCard
@@ -563,6 +568,24 @@ function Index() {
                 </p>
               )}
             </section>
+
+            {components.length > 1 && !scanning && (
+              <div className="min-w-0 lg:col-start-1">
+                <TraceCircuitPanel
+                  components={components}
+                  trace={trace}
+                  onTraceChange={setTrace}
+                  selectedId={selectedId}
+                  onSelect={setSelectedId}
+                  context={{
+                    boardSummary: summary,
+                    ...(board.base64 && board.mimeType
+                      ? { image: { imageBase64: board.base64, mimeType: board.mimeType } }
+                      : {}),
+                  }}
+                />
+              </div>
+            )}
 
             {components.length > 0 && !scanning && (
               <div className="grid gap-6 lg:col-start-1 lg:grid-cols-2">
